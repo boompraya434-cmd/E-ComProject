@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'110829a1c18b4825755fde8532a88fdded9a518611c99c123340247ccecbe5bb'>;
+  StorageHashBase<'df7c4055bbaa108e485a3947dbf0d503b0bf37a7bfe50f5797b72d34c56f1e44'>;
 export type ExecutionHash =
   ExecutionHashBase<'20c23ba59b7326227e3cd955ab7cfcfe5342bfbcca3167d9ad07797d7af0e9aa'>;
 export type ProfileHash =
@@ -330,6 +330,7 @@ export namespace Models {
     product_id: FieldOutputTypes['public']['OrderItem']['product_id'];
     product_name: FieldOutputTypes['public']['OrderItem']['product_name'];
     quantity: FieldOutputTypes['public']['OrderItem']['quantity'];
+    size: FieldOutputTypes['public']['OrderItem']['size'];
     total: FieldOutputTypes['public']['OrderItem']['total'];
     order: public_Order;
     product: public_Product;
@@ -527,6 +528,13 @@ type ContractBase = Omit<
                   readonly dataType: 'pg/int4';
                   readonly codecId: 'pg/int4@1';
                   readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly size: {
+                  readonly dataType: 'pg/varchar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly length: 10 };
                   readonly many: false;
                 };
                 readonly total: {
@@ -864,6 +872,14 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
+              readonly size: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly typeParams: { readonly length: 10 };
+                };
+              };
               readonly total: {
                 readonly nullable: false;
                 readonly type: {
@@ -910,6 +926,7 @@ type ContractBase = Omit<
                 readonly product_id: { readonly column: 'product_id' };
                 readonly product_name: { readonly column: 'product_name' };
                 readonly quantity: { readonly column: 'quantity' };
+                readonly size: { readonly column: 'size' };
                 readonly total: { readonly column: 'total' };
               };
             };
