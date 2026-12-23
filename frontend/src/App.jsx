@@ -6,6 +6,8 @@ const CART_STORAGE_KEY = 'void_streetwear_cart_v1';
 const THEME_STORAGE_KEY = 'void_streetwear_theme_v1';
 const MY_ORDERS_STORAGE_KEY = 'void_streetwear_my_orders_v1';
 const QR_CANCEL_NOTIFICATION_STORAGE_KEY = 'void_streetwear_qr_cancel_notifications_v1';
+const APP_NOTIFICATIONS_STORAGE_KEY = 'void_streetwear_app_notifications_v1';
+const ADMIN_SEEN_ORDER_IDS_STORAGE_KEY = 'void_streetwear_admin_seen_order_ids_v1';
 const QR_PAYMENT_TIMEOUT_MS = 240 * 1000;
 const PROMPTPAY_QR_IMAGE = '/pea-promptpay-qr.jpg';
 const PROMPTPAY_RECIPIENT_NAME = 'น.ส. พัชรินทร์ ศรีชมชื่น';
@@ -158,6 +160,7 @@ function App() {
   const [view, setView] = useState(() => (isAdminRoute() ? 'admin' : 'store')); // 'store' | 'orders' | 'admin'
   const [adminTab, setAdminTab] = useState('products');
   const adminOrderStatesRef = useRef(new Map());
+  const adminSeenOrderIdsRef = useRef(null);
 
   // Search overlay
   const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -245,6 +248,19 @@ function App() {
   const [isSizeChartOpen, setIsSizeChartOpen] = useState(false);
   const [isApiOpen, setIsApiOpen] = useState(false);
   const [toast, setToast] = useState(null);
+  const [isNotificationCenterOpen, setIsNotificationCenterOpen] = useState(false);
+  const notificationCenterOpenRef = useRef(false);
+  const [appNotifications, setAppNotifications] = useState(() => {
+    try {
+      const saved = localStorage.getItem(APP_NOTIFICATIONS_STORAGE_KEY);
+      const parsed = saved ? JSON.parse(saved) : [];
+      return Array.isArray(parsed) ? parsed.slice(0, 50) : [];
+    } catch (error) {
+      console.error('อ่านรายการแจ้งเตือนไม่สำเร็จ:', error);
+      return [];
+    }
+  });
+  const appNotificationIdsRef = useRef(new Set(appNotifications.map((item) => item.id)));
 
   const showToast = useCallback((message, type = 'success') => {
     setToast({ message, type });
@@ -253,19 +269,32 @@ function App() {
     }, 3000);
   }, []);
 
-  const notifySystem = useCallback((title, body, tag) => {
-    if (
-      typeof window === 'undefined' ||
-      !('Notification' in window) ||
-      window.Notification.permission !== 'granted'
-    ) {
-      return false;
-    }
+  const pushAppNotification = useCallback((id, title, body, type = 'success') => {
+    if (appNotificationIdsRef.current.has(id)) return;
+    appNotificationIdsRef.current.add(id);
+    setAppNotifications((previous) =>
+      [{
+        id,
+        title,
+        body,
+        type,
+        createdAt: new Date().toISOString(),
+        read: notificationCenterOpenRef.current,
+      }, ...previous].slice(0, 50)
+    );
+    showToast(`${title}: ${body}`, type === 'error' ? 'error' : 'success');
+  }, [showToast]);
 
-    const notification = new window.Notification(title, { body, tag });
-    notification.onclick = () => window.focus();
-    return true;
-  }, []);
+  const toggleNotificationCenter = () => {
+    const opening = !isNotificationCenterOpen;
+    notificationCenterOpenRef.current = opening;
+    setIsNotificationCenterOpen(opening);
+    if (opening) {
+      setAppNotifications((previous) =>
+        previous.map((notification) => ({ ...notification, read: true }))
+      );
+    }
+  };
 
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -283,11 +312,6 @@ function App() {
   const [paymentNow, setPaymentNow] = useState(() => Date.now());
   const [paymentConfirming, setPaymentConfirming] = useState(false);
   const [paymentError, setPaymentError] = useState('');
-  const [notificationPermission, setNotificationPermission] = useState(() => {
-    if (typeof window === 'undefined') return 'unsupported';
-    return 'Notification' in window ? window.Notification.permission : 'unsupported';
-  });
-  const [notificationError, setNotificationError] = useState('');
 
   // ฟอร์มเพิ่ม/แก้ไขสินค้า (Admin)
   const [editingId, setEditingId] = useState(null);
@@ -316,6 +340,14 @@ function App() {
       // ignore storage errors
     }
   }, [myOrderRefs]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(APP_NOTIFICATIONS_STORAGE_KEY, JSON.stringify(appNotifications));
+    } catch (error) {
+      console.error('บันทึกรายการแจ้งเตือนไม่สำเร็จ:', error);
+    }
+  }, [appNotifications]);
 
   useEffect(() => {
     let active = true;
@@ -367,11 +399,13 @@ function App() {
               : order.status === 'LOST'
                 ? order.loss_reason || 'กรุณาติดต่อร้านค้าเพื่อติดตามพัสดุ'
                 : 'Admin ยืนยันการชำระเงินแล้ว';
-          if (
-            notificationPermission === 'granted' &&
-            !notifiedOrderEvents.has(eventKey) &&
-            notifySystem(title, body, `order-${orderId}-${order.status.toLowerCase()}`)
-          ) {
+          if (!notifiedOrderEvents.has(eventKey)) {
+            pushAppNotification(
+              `customer-${eventKey}`,
+              title,
+              body,
+              order.status === 'CANCELLED' || order.status === 'LOST' ? 'error' : 'success'
+            );
             notifiedOrderEvents.add(eventKey);
             try {
               localStorage.setItem(
@@ -434,7 +468,7 @@ function App() {
       active = false;
       timers.forEach((timer) => window.clearTimeout(timer));
     };
-  }, [myOrderRefs, notificationPermission, notifySystem, paymentModal]);
+  }, [myOrderRefs, paymentModal, pushAppNotification]);
 
   useEffect(() => {
     if (
@@ -588,6 +622,47 @@ function App() {
     try {
       const res = await api.get('/orders');
       const nextOrders = res.data;
+      let seenOrderIds = adminSeenOrderIdsRef.current;
+      if (seenOrderIds === null) {
+        try {
+          const saved = localStorage.getItem(ADMIN_SEEN_ORDER_IDS_STORAGE_KEY);
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            if (!Array.isArray(parsed)) throw new Error('ข้อมูลรหัสออเดอร์ที่บันทึกไว้ไม่ถูกต้อง');
+            seenOrderIds = new Set(parsed.map(String));
+          } else {
+            seenOrderIds = new Set(nextOrders.map((order) => String(order.id)));
+          }
+        } catch (error) {
+          console.error('อ่านรายการออเดอร์ที่ Admin เคยเห็นไม่สำเร็จ:', error);
+          seenOrderIds = new Set(nextOrders.map((order) => String(order.id)));
+        }
+      } else {
+        seenOrderIds = new Set(seenOrderIds);
+      }
+
+      nextOrders.forEach((order) => {
+        const orderId = String(order.id);
+        if (!seenOrderIds.has(orderId)) {
+          pushAppNotification(
+            `admin-new-order-${orderId}`,
+            `มีคำสั่งซื้อใหม่ #${orderId}`,
+            `${order.customer_name || 'ลูกค้า'} · ยอด ฿${Number(order.total_price || 0).toLocaleString()}`
+          );
+          seenOrderIds.add(orderId);
+        }
+      });
+      const persistedSeenOrderIds = Array.from(seenOrderIds);
+      adminSeenOrderIdsRef.current = new Set(persistedSeenOrderIds);
+      try {
+        localStorage.setItem(
+          ADMIN_SEEN_ORDER_IDS_STORAGE_KEY,
+          JSON.stringify(persistedSeenOrderIds)
+        );
+      } catch (error) {
+        console.error('บันทึกรายการออเดอร์ที่ Admin เคยเห็นไม่สำเร็จ:', error);
+      }
+
       const previousStates = adminOrderStatesRef.current;
       if (previousStates.size > 0) {
         nextOrders.forEach((order) => {
@@ -608,11 +683,12 @@ function App() {
           }
 
           if (title) {
-            if (notificationPermission === 'granted') {
-              notifySystem(title, body, `admin-order-${order.id}-${order.status}`);
-            } else {
-              showToast(`${title}: ${body}`, order.status === 'CANCELLED' || order.status === 'LOST' ? 'error' : 'success');
-            }
+            pushAppNotification(
+              `admin-order-${order.id}-${order.status}-${order.customer_confirmed_at ? 'confirmed' : 'status'}`,
+              title,
+              body,
+              order.status === 'CANCELLED' || order.status === 'LOST' ? 'error' : 'success'
+            );
           }
         });
       }
@@ -627,11 +703,11 @@ function App() {
       );
       setOrders(nextOrders);
     } catch (err) {
-      handleAdminAuthError(err);
+      handleAdminAuthError(err, 'โหลดคำสั่งซื้อไม่สำเร็จ');
     } finally {
       setOrdersLoading(false);
     }
-  }, [handleAdminAuthError, notificationPermission, notifySystem, showToast]);
+  }, [handleAdminAuthError, pushAppNotification]);
 
   const fetchInventoryLosses = useCallback(async () => {
     setInventoryLossesLoading(true);
@@ -712,17 +788,7 @@ function App() {
       try {
         const meRes = await api.get('/admin/me');
         setAdminUser(meRes.data.username || 'ADMIN');
-        const orderRes = await api.get('/orders');
-        setOrders(orderRes.data);
-        adminOrderStatesRef.current = new Map(
-          orderRes.data.map((order) => [
-            String(order.id),
-            {
-              status: order.status,
-              customerConfirmed: Boolean(order.customer_confirmed_at),
-            },
-          ])
-        );
+        await fetchOrders();
       } catch (err) {
         handleAdminAuthError(err);
       } finally {
@@ -730,7 +796,7 @@ function App() {
       }
     };
     verifyAndLoad();
-  }, [view, adminToken, handleAdminAuthError]);
+  }, [view, adminToken, fetchOrders, handleAdminAuthError]);
 
   useEffect(() => {
     if (view !== 'admin' || !adminToken) return;
@@ -1261,13 +1327,11 @@ function App() {
           customerConfirmed: false,
           orderStatus: 'PENDING',
         });
-        if (notificationPermission === 'granted') {
-          notifySystem(
-            `ยืนยันการชำระออเดอร์ #${createdId}`,
-            `ยอด ฿${Number(res.data.payment.amount).toLocaleString()} กรุณาชำระและกดยืนยันภายใน 240 วินาที`,
-            `qr-payment-${createdId}`
-          );
-        }
+        pushAppNotification(
+          `customer-order-${createdId}-payment`,
+          `ออเดอร์ #${createdId} รอชำระเงิน`,
+          `ยอด ฿${Number(res.data.payment.amount).toLocaleString()} กรุณาชำระและยืนยันภายใน 240 วินาที`
+        );
       } else {
         setView('orders');
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1339,38 +1403,6 @@ function App() {
     setExpandedMyOrderId((prev) => (prev === idStr ? null : prev));
   };
 
-  const handleEnableSystemNotifications = async () => {
-    setNotificationError('');
-    if (typeof window === 'undefined' || !('Notification' in window)) {
-      setNotificationPermission('unsupported');
-      setNotificationError('เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือนระบบ');
-      return;
-    }
-
-    try {
-      const permission = await window.Notification.requestPermission();
-      setNotificationPermission(permission);
-      if (permission === 'granted' && paymentModal) {
-        notifySystem(
-          `ติดตามออเดอร์ #${paymentModal.orderId}`,
-          paymentModal.customerConfirmed
-            ? 'ออเดอร์กำลังรอ Admin ตรวจสอบภายใน 35 วัน'
-            : 'ชำระเงินแล้วกดยืนยันภายใน 240 วินาที มิฉะนั้นระบบจะยกเลิกออเดอร์',
-          `qr-payment-${paymentModal.orderId}`
-        );
-      } else if (permission === 'granted') {
-        showToast('เปิดการแจ้งเตือนระบบแล้ว');
-      } else if (permission === 'denied') {
-        setNotificationError('การแจ้งเตือนถูกปิดอยู่ กรุณาอนุญาตจากการตั้งค่าเว็บไซต์ในเบราว์เซอร์');
-        showToast('การแจ้งเตือนถูกปิดอยู่ในการตั้งค่าเว็บไซต์', 'error');
-      }
-    } catch (error) {
-      console.error('ขอสิทธิ์แจ้งเตือนจากเบราว์เซอร์ไม่สำเร็จ:', error);
-      setNotificationError('ไม่สามารถขอสิทธิ์แจ้งเตือนได้ กรุณาตรวจสอบการตั้งค่าเบราว์เซอร์');
-      showToast('ไม่สามารถขอสิทธิ์แจ้งเตือนได้', 'error');
-    }
-  };
-
   const handleConfirmQrPayment = async (e) => {
     e.preventDefault();
     if (!paymentModal || paymentModal.customerConfirmed || paymentConfirming) return;
@@ -1404,13 +1436,11 @@ function App() {
         )
       );
       void refreshMyOrders();
-      if (notificationPermission === 'granted') {
-        notifySystem(
-          `ส่งคำยืนยันออเดอร์ #${paymentModal.orderId} แล้ว`,
-          'ออเดอร์กำลังรอ Admin ตรวจสอบภายใน 35 วัน',
-          `qr-confirmed-${paymentModal.orderId}`
-        );
-      }
+      pushAppNotification(
+        `customer-order-${paymentModal.orderId}-confirmed`,
+        `ยืนยันออเดอร์ #${paymentModal.orderId} แล้ว`,
+        'ออเดอร์กำลังรอร้านค้าตรวจสอบการชำระเงิน'
+      );
       setPaymentNow(Date.now());
     } catch (err) {
       const message = err.response?.data?.message || 'ยืนยันการชำระเงินไม่สำเร็จ กรุณาลองใหม่';
@@ -1559,20 +1589,13 @@ function App() {
 
   const heroProduct = products.find((p) => getProductImages(p.image_url).length > 0) || null;
   const heroImg = heroProduct ? getProductImages(heroProduct.image_url)[0] : '';
+  const unreadNotificationCount = appNotifications.reduce(
+    (count, notification) => count + (notification.read ? 0 : 1),
+    0
+  );
 
   return (
     <div className="site-shell" data-theme={theme}>
-      {/* แถบประกาศบนสุด (เฉพาะหน้าร้าน) */}
-      {view !== 'admin' && (
-        <div className="announcement-bar">
-          <span>PROMPTPAY QR &amp; COD AVAILABLE</span>
-          <span className="announcement-dot" />
-          <span>ORDER TRACKING ONLINE</span>
-          <span className="announcement-dot" />
-          <span>VOID® DROP 2026</span>
-        </div>
-      )}
-
       {/* Header 3 โซน */}
       <header className="site-header">
         <div className="header-inner">
@@ -1976,16 +1999,6 @@ function App() {
 
                 {myOrderRefs.length > 0 && (
                   <div className="table-actions">
-                    {notificationPermission !== 'granted' &&
-                      notificationPermission !== 'unsupported' && (
-                        <button
-                          type="button"
-                          className="btn-inline"
-                          onClick={handleEnableSystemNotifications}
-                        >
-                          เปิดแจ้งเตือนระบบ
-                        </button>
-                      )}
                     <button
                       type="button"
                       className="btn-inline"
@@ -2318,14 +2331,6 @@ function App() {
 
               <div className="admin-user-actions">
                 <span className="muted-meta">ADMIN: {adminUser || 'ACTIVE'}</span>
-                <button
-                  type="button"
-                  className="btn-inline"
-                  onClick={handleEnableSystemNotifications}
-                  disabled={notificationPermission === 'granted' || notificationPermission === 'unsupported'}
-                >
-                  {notificationPermission === 'granted' ? 'เปิดแจ้งเตือนแล้ว' : 'เปิดแจ้งเตือนระบบ'}
-                </button>
                 <button type="button" className="btn-inline" onClick={() => setIsApiOpen(true)}>
                   {'</> API'}
                 </button>
@@ -2744,7 +2749,7 @@ function App() {
             </div>
             <div>
               <div className="footer-heading">PAYMENT</div>
-              <p className="footer-note">PromptPay QR Code (ยืนยันผ่านระบบ Showcase) และเก็บเงินปลายทาง (COD)</p>
+              <p className="footer-note">PromptPay QR Code และเก็บเงินปลายทาง (COD)</p>
             </div>
           </div>
           <div className="footer-bottom">
@@ -2916,9 +2921,6 @@ function App() {
                   <strong>฿{Number(paymentModal.amount).toLocaleString()}</strong> กำลังรอ Admin ตรวจสอบ
                   ภายใน 35 วัน หากไม่มีการตรวจสอบ ระบบจะยกเลิกและคืนสต็อก
                 </p>
-                <div className="alert-warning">
-                  โหมด Showcase: ระบบไม่ได้ตรวจสอบยอดโอนจริงโดยอัตโนมัติ
-                </div>
                 <button type="button" className="btn-primary full" onClick={goToOrdersFromPayment}>
                   ดูการสั่งซื้อของคุณ (#{paymentModal.orderId})
                 </button>
@@ -2961,31 +2963,7 @@ function App() {
                     QR นี้ไม่ใส่ยอดอัตโนมัติ กรุณากรอกยอดตามที่แสดงด้านบนในแอปธนาคาร
                     และตรวจชื่อผู้รับก่อนยืนยัน จากนั้นกดปุ่มยืนยันด้านล่าง
                   </p>
-                  <div className="alert-warning">
-                    โหมด Showcase: ระบบไม่ได้ตรวจสอบยอดโอนจริง และไม่มีการเก็บสลิป
-                  </div>
-                </div>
-
-                <div className="system-notification-option">
-                  <button
-                    type="button"
-                    className="btn-outline full"
-                    onClick={handleEnableSystemNotifications}
-                    disabled={notificationPermission === 'granted' || notificationPermission === 'unsupported'}
-                  >
-                    {notificationPermission === 'granted'
-                      ? 'เปิดการแจ้งเตือนระบบแล้ว'
-                      : 'เปิดแจ้งเตือนบนเดสก์ท็อป'}
-                  </button>
-                  <div className="muted-meta">
-                    {notificationPermission === 'unsupported'
-                      ? 'เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือนระบบ'
-                      : notificationPermission === 'denied'
-                        ? 'อนุญาตการแจ้งเตือนจากการตั้งค่าเว็บไซต์ในเบราว์เซอร์'
-                          : 'อนุญาตการแจ้งเตือนและเปิดหน้านี้ไว้ เพื่อรับสถานะออเดอร์'}
-                  </div>
-                  {notificationError && <div className="alert-error">{notificationError}</div>}
-                </div>
+                                  </div>
 
                 <form className="clean-form" onSubmit={handleConfirmQrPayment} style={{ marginTop: '16px' }}>
                   {paymentError && <div className="alert-error">{paymentError}</div>}
@@ -3142,14 +3120,14 @@ function App() {
             {selectedOrder.payment_method === 'QR' && (
               <div className="info-box">
                 <div className="info-box-head">
-                  <h4>หลักฐานการโอน (สลิปเดิม)</h4>
+                  <h4>หลักฐานการชำระเงิน</h4>
                   {renderPaymentBadge(selectedOrder)}
                 </div>
                 {!selectedOrder.slip_url ? (
                   <div className="muted-meta" style={{ marginTop: '6px' }}>
                     {selectedOrder.customer_confirmed_at
-                      ? 'โหมด Showcase ไม่เก็บสลิป — โปรดตรวจยอดจากช่องทางภายนอกก่อนเปลี่ยนสถานะเป็น PAID'
-                      : 'รอลูกค้ากดยืนยันการชำระเงิน'}
+                      ? `ลูกค้ายืนยันการชำระเมื่อ ${formatOrderDate(selectedOrder.customer_confirmed_at)} กรุณาตรวจสอบยอดรับชำระก่อนยืนยันคำสั่งซื้อ`
+                      : 'ไม่มีไฟล์สลิปแนบในคำสั่งซื้อนี้'}
                   </div>
                 ) : adminSlipLoading ? (
                   <div className="muted-meta" style={{ marginTop: '6px' }}>กำลังโหลดรูปสลิป...</div>
@@ -3450,7 +3428,7 @@ function App() {
 
             <h4 className="sub-heading">รองเท้า</h4>
             <div className="info-box">
-              เลือกไซส์ EU 36–45 ตามป้ายสินค้าจริง หากเป็น Showcase ให้ตรวจไซส์ที่ระบุในรายละเอียดสินค้า
+              เลือกไซส์ EU 36–45 และตรวจสอบไซส์ตามป้ายที่ระบุในรายละเอียดสินค้า
             </div>
 
             <p className="muted-meta" style={{ marginTop: '14px' }}>
@@ -3499,9 +3477,90 @@ function App() {
         </div>
       )}
 
+      <div className="app-notification-root">
+        {isNotificationCenterOpen && (
+          <section className="notification-center" aria-label="ศูนย์แจ้งเตือน">
+            <div className="notification-center-header">
+              <div className="notification-center-title">
+                <strong>ศูนย์แจ้งเตือน</strong>
+                {unreadNotificationCount > 0 && (
+                  <span className="notification-new-label">{unreadNotificationCount} ใหม่</span>
+                )}
+              </div>
+              <div>
+                {appNotifications.length > 0 && (
+                  <button
+                    type="button"
+                    className="notification-clear-btn"
+                    onClick={() => {
+                      appNotificationIdsRef.current.clear();
+                      setAppNotifications([]);
+                    }}
+                  >
+                    ล้างทั้งหมด
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="notification-close-btn"
+                  aria-label="ปิดศูนย์แจ้งเตือน"
+                  onClick={() => {
+                    notificationCenterOpenRef.current = false;
+                    setIsNotificationCenterOpen(false);
+                  }}
+                >
+                  <IconClose />
+                </button>
+              </div>
+            </div>
+            {appNotifications.length === 0 ? (
+              <div className="notification-empty">ยังไม่มีการแจ้งเตือน</div>
+            ) : (
+              <ul className="notification-list">
+                {appNotifications.map((notification) => (
+                  <li
+                    className={`notification-item ${notification.read ? '' : 'unread'} ${notification.type === 'error' ? 'error' : ''}`}
+                    key={notification.id}
+                  >
+                    <strong>{notification.title}</strong>
+                    <p>{notification.body}</p>
+                    <time dateTime={notification.createdAt}>
+                      {new Date(notification.createdAt).toLocaleString('th-TH')}
+                    </time>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
+        <button
+          type="button"
+          className={`notification-bell ${isNotificationCenterOpen ? 'active' : ''}`}
+          aria-label={`เปิดการแจ้งเตือน (${unreadNotificationCount} รายการใหม่)`}
+          aria-expanded={isNotificationCenterOpen}
+          onClick={toggleNotificationCenter}
+        >
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
+            <path d="M10 21h4" />
+          </svg>
+          <span>แจ้งเตือน</span>
+          {unreadNotificationCount > 0 && (
+            <span className="notification-count">{unreadNotificationCount}</span>
+          )}
+        </button>
+      </div>
+
       {/* Toast Notification */}
       {toast && (
-        <div className={`toast-msg ${toast.type === 'error' ? 'error' : ''}`}>
+        <div
+          className={`toast-msg ${toast.type === 'error' ? 'error' : ''}`}
+          role="status"
+          aria-live="polite"
+        >
+          <span className="toast-icon" aria-hidden="true">
+            {toast.type === 'error' ? '!' : '✓'}
+          </span>
           {toast.message}
         </div>
       )}

@@ -10,9 +10,6 @@
   --surface-soft: #f9f9f7;
   --surface-hover: #ebebea;
   --footer-bg: #f9f9f7;
-  --bar-bg: #0d0d0d;
-  --bar-ink: #f5f5f3;
-  --bar-dot: rgba(255, 255, 255, 0.45);
   --ink: #111111;
   --ink-soft: #555555;
   --ink-muted: #767676;
@@ -59,9 +56,6 @@
   --surface-soft: #141417;
   --surface-hover: #222226;
   --footer-bg: #0f0f11;
-  --bar-bg: #161619;
-  --bar-ink: #e4e4e7;
-  --bar-dot: rgba(255, 255, 255, 0.28);
   --ink: #f3f3f1;
   --ink-soft: #b8b8be;
   --ink-muted: #8b8b93;
@@ -112,7 +106,7 @@ body,
   font-family: var(--font);
   display: block;
   -webkit-font-smoothing: antialiased;
-  overflow-x: hidden;
+  overflow-x: clip;
   transition: background-color 0.28s ease, color 0.28s ease;
 }
 
@@ -143,35 +137,6 @@ code {
   background: var(--bg);
   color: var(--ink);
   transition: background-color 0.28s ease, color 0.28s ease;
-}
-
-/* ===========================
-   ANNOUNCEMENT BAR
-=========================== */
-.announcement-bar {
-  background: var(--bar-bg);
-  color: var(--bar-ink);
-  border-bottom: 1px solid var(--line);
-  height: 32px;
-  padding: 0 16px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  font-size: 10.5px;
-  font-weight: 500;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  overflow: hidden;
-}
-
-.announcement-dot {
-  width: 3px;
-  height: 3px;
-  background: var(--bar-dot);
-  border-radius: 50%;
-  flex-shrink: 0;
 }
 
 /* ===========================
@@ -1307,11 +1272,25 @@ code {
    MY ORDERS (การสั่งซื้อของคุณ)
 =========================== */
 .my-orders-header {
+  position: relative;
   display: flex;
   align-items: flex-start;
-  justify-content: space-between;
+  justify-content: center;
   gap: 16px;
   margin-bottom: 24px;
+}
+
+.my-orders-header > div:first-child {
+  width: 100%;
+  margin: 0 auto;
+  text-align: center;
+}
+
+.my-orders-header .table-actions {
+  position: absolute;
+  top: 0;
+  right: 0;
+  margin: 0;
 }
 
 .empty-orders-box {
@@ -1544,6 +1523,9 @@ code {
 }
 
 .admin-topbar {
+  position: sticky;
+  top: 64px;
+  z-index: 45;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1551,6 +1533,9 @@ code {
   gap: 16px;
   border-bottom: 1px solid var(--line);
   margin-bottom: 24px;
+  padding: 10px 0 6px;
+  background: var(--header-bg);
+  backdrop-filter: blur(10px);
 }
 
 .admin-user-actions {
@@ -1970,14 +1955,6 @@ code {
   line-height: 1.6;
 }
 
-.system-notification-option {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  margin-top: 14px;
-  text-align: center;
-}
-
 .file-drop-label {
   display: block;
   text-align: center;
@@ -2131,29 +2108,260 @@ code {
 /* ===========================
    TOAST
 =========================== */
-.toast-msg {
+.app-notification-root {
   position: fixed;
   right: 24px;
   bottom: 24px;
-  z-index: 200;
-  background: var(--btn-primary-bg);
-  color: var(--btn-primary-ink);
-  padding: 12px 18px;
+  z-index: 90;
+}
+
+.notification-bell {
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 17px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg-elevated);
+  color: var(--ink);
   font-size: 13px;
-  font-weight: 500;
-  max-width: calc(100vw - 48px);
-  box-shadow: var(--shadow-toast);
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.16);
+  transition: transform 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.notification-bell:hover,
+.notification-bell.active {
+  background: var(--surface);
+  border-color: var(--line-input);
+  transform: translateY(-2px);
+}
+
+.notification-count {
+  min-width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--accent-danger);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.notification-center {
+  position: absolute;
+  right: 0;
+  bottom: 62px;
+  width: min(390px, calc(100vw - 28px));
+  max-height: min(480px, calc(100vh - 120px));
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--bg-elevated);
+  color: var(--ink);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+  animation: notification-center-enter 0.2s ease-out;
+}
+
+.notification-center-header {
+  min-height: 62px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 18px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-soft);
+}
+
+.notification-center-header > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.notification-center-title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.notification-center-title strong {
+  font-size: 14px;
+  letter-spacing: 0.01em;
+}
+
+.notification-new-label {
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: var(--ok-bg);
+  color: var(--accent-ok);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.notification-clear-btn,
+.notification-close-btn {
+  border: 0;
+  background: transparent;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.notification-clear-btn {
+  padding: 6px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+.notification-clear-btn:hover,
+.notification-close-btn:hover {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+
+.notification-close-btn {
+  display: inline-flex;
+  padding: 6px;
+  border-radius: 50%;
+}
+
+.notification-list {
+  max-height: min(410px, calc(100vh - 190px));
+  overflow-y: auto;
+  margin: 0;
+  padding: 7px;
+  list-style: none;
+}
+
+.notification-item {
+  position: relative;
+  margin: 4px 0;
+  padding: 13px 14px 12px 17px;
+  border: 1px solid transparent;
+  border-left: 3px solid transparent;
+  border-radius: 10px;
+  transition: background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.notification-item.unread {
+  border-color: var(--line);
+  border-left-color: var(--accent-ok);
+  background: var(--surface-soft);
+}
+
+.notification-item.error {
+  border-left-color: var(--accent-danger);
+}
+
+.notification-item:hover {
+  background: var(--surface);
+}
+
+.notification-item strong {
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.notification-item p {
+  margin: 5px 0 8px;
+  color: var(--ink-soft);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.notification-item time {
+  color: var(--ink-muted);
+  font-size: 10.5px;
+}
+
+.notification-empty {
+  padding: 38px 16px;
+  color: var(--ink-muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+@keyframes notification-center-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.toast-msg {
+  position: fixed;
+  right: 24px;
+  bottom: 82px;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 13px 17px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--accent-ok);
+  border-radius: 12px;
+  background: var(--bg-elevated);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.45;
+  max-width: min(440px, calc(100vw - 48px));
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.2);
+  animation: notification-center-enter 0.2s ease-out;
 }
 
 .toast-msg.error {
-  background: #b91c1c;
-  color: #ffffff;
+  border-left-color: var(--accent-danger);
+}
+
+.toast-icon {
+  width: 25px;
+  height: 25px;
+  flex: 0 0 25px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--ok-bg);
+  color: var(--accent-ok);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.toast-msg.error .toast-icon {
+  background: var(--danger-bg);
+  color: var(--accent-danger);
 }
 
 /* ===========================
    RESPONSIVE
 =========================== */
 @media (max-width: 1080px) {
+  .app-notification-root {
+    right: 14px;
+    bottom: 14px;
+  }
+
+  .toast-msg {
+    right: 14px;
+    bottom: 70px;
+  }
+
+  .notification-center {
+    right: 0;
+  }
+
   .hero-copy-col {
     padding: 52px 36px;
   }
@@ -2223,15 +2431,14 @@ code {
 }
 
 @media (max-width: 640px) {
-  .announcement-bar {
-    font-size: 9.5px;
-    gap: 8px;
-  }
-
   .header-inner {
     height: 58px;
     padding: 0 12px;
     gap: 6px;
+  }
+
+  .admin-topbar {
+    top: 58px;
   }
 
   .theme-switch {
@@ -2264,6 +2471,15 @@ code {
     font-size: 14.5px;
     letter-spacing: 0.14em;
     padding: 4px 2px;
+  }
+
+  .my-orders-header {
+    padding-top: 40px;
+  }
+
+  .my-orders-header .table-actions {
+    top: 0;
+    right: 0;
   }
 
   .header-link {
