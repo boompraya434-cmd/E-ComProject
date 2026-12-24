@@ -1,3 +1,11 @@
+/**
+ * backend/src/index.ts
+ * เซิร์ฟเวอร์หลักของร้านค้า VOID® Streetwear (Node.js + Express + PostgreSQL)
+ * - Public API: ดึงรายการสินค้า/หมวดหมู่, สร้างคำสั่งซื้อ (ตัดสต็อกแบบ Transaction + ล็อกแถวกัน Race Condition),
+ *   ยืนยันการโอน QR PromptPay ภายใน 240 วินาที, และตรวจสอบสถานะคำสั่งซื้อของลูกค้า
+ * - Background Sweep: ตรวจและยกเลิกออเดอร์ QR ที่หมดเวลาอัตโนมัติพร้อมคืนสต็อก
+ * - Admin API (JWT): ล็อกอินแอดมิน, เพิ่ม/แก้/ลบสินค้าและหมวดหมู่, อัปเดตสถานะ/เลขพัสดุ, บันทึกสต็อกสูญหาย
+ */
 import 'dotenv/config';
 import crypto from 'crypto';
 import fs from 'fs';

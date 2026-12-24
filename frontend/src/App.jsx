@@ -1,3 +1,12 @@
+/**
+ * frontend/src/App.jsx
+ * หน้าหลักของร้านค้า VOID® Streetwear (React)
+ * - หน้าร้านค้า (store): Editorial Hero, ค้นหาสินค้า (Pill Search + Drawer), เมนูหมวดหมู่ (Product Dropdown & Tabs),
+ *   การ์ดสินค้า 3:4, Quick Add ไซส์, Quick View, ถุงช้อปปิ้ง (Bag Drawer), ชำระเงิน QR PromptPay (จับเวลา 240 วินาที) / COD
+ * - รายการโปรด (wishlist): บันทึกสินค้าที่กดหัวใจลง localStorage และเปิดดู/หยิบใส่ถุงได้
+ * - การสั่งซื้อของคุณ (orders): ติดตามสถานะคำสั่งซื้อและเลขพัสดุจากเบราว์เซอร์นี้
+ * - ระบบหลังบ้าน (admin / /#/admin): ล็อกอิน JWT, จัดการสินค้า/หมวดหมู่, ตรวจออเดอร์, บันทึกสต็อกสูญหาย, แจ้งเตือนเรียลไทม์
+ */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import api from './services/api';
 import {

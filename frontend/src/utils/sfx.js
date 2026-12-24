@@ -1,3 +1,9 @@
+/**
+ * frontend/src/utils/sfx.js
+ * ระบบสังเคราะห์เสียงประกอบ (Web Audio API) แบบ Minimalist สำหรับ VOID® Streetwear
+ * ใช้สร้างเสียง hover, click, สลับธีม Light/Dark, เพิ่มสินค้าลงถุง, เปิด/ปิดลิ้นชัก และเสียงแจ้งเตือน
+ * โดยจำค่าเปิด/ปิดเสียงไว้ใน localStorage (void_streetwear_sfx_v1)
+ */
 // Minimalist tactile Web Audio API SFX synthesizer for VOID® Streetwear
 const SFX_STORAGE_KEY = 'void_streetwear_sfx_v1';
 

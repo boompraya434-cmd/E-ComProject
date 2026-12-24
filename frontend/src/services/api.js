@@ -1,3 +1,8 @@
+/**
+ * frontend/src/services/api.js
+ * ตัวกลางเรียก Backend API ด้วย Axios (ค่าเริ่มต้น http://localhost:5000/api หรือ VITE_API_URL)
+ * และแนบ JWT Token ของ Admin จาก localStorage ไปใน Header Authorization อัตโนมัติ
+ */
 import axios from 'axios';
 
 const api = axios.create({
