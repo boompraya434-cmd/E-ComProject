@@ -13,6 +13,7 @@ import {
 import './App.css';
 
 const CART_STORAGE_KEY = 'void_streetwear_cart_v1';
+const WISHLIST_STORAGE_KEY = 'void_streetwear_wishlist_v1';
 const THEME_STORAGE_KEY = 'void_streetwear_theme_v1';
 const MY_ORDERS_STORAGE_KEY = 'void_streetwear_my_orders_v1';
 const QR_CANCEL_NOTIFICATION_STORAGE_KEY = 'void_streetwear_qr_cancel_notifications_v1';
@@ -112,6 +113,22 @@ const IconClose = () => (
   </svg>
 );
 
+const IconHeart = ({ filled = false, size = 18 }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill={filled ? 'currentColor' : 'none'}
+    stroke="currentColor"
+    strokeWidth="1.8"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+  </svg>
+);
+
 const IconSun = ({ size = 16, strokeWidth = 2 }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
     <circle cx="12" cy="12" r="4.2" />
@@ -189,8 +206,21 @@ function App() {
   const adminOrderStatesRef = useRef(new Map());
   const adminSeenOrderIdsRef = useRef(null);
 
-  // Search overlay
+  // Search & Product nav dropdown
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [isProductMenuOpen, setIsProductMenuOpen] = useState(false);
+  const productMenuRef = useRef(null);
+
+  // รายการโปรด (Wishlist)
+  const [wishlistIds, setWishlistIds] = useState(() => {
+    try {
+      const saved = localStorage.getItem(WISHLIST_STORAGE_KEY);
+      const parsed = saved ? JSON.parse(saved) : [];
+      return Array.isArray(parsed) ? parsed.map(String) : [];
+    } catch {
+      return [];
+    }
+  });
 
   // Quick View / Product Detail modal
   const [quickViewProduct, setQuickViewProduct] = useState(null);
@@ -514,6 +544,26 @@ function App() {
     const timer = window.setInterval(() => setPaymentNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, [paymentModal]);
+
+  useEffect(() => {
+    const handleDocClick = (e) => {
+      if (productMenuRef.current && !productMenuRef.current.contains(e.target)) {
+        setIsProductMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setIsProductMenuOpen(false);
+        setIsSearchOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleDocClick);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleDocClick);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, []);
 
   // รองรับปุ่ม Back/Forward และการพิมพ์ /admin หรือ /#/admin
   useEffect(() => {
@@ -1698,7 +1748,34 @@ function App() {
     return matchCategory && matchSearch;
   });
 
-  const heroProduct = products.find((p) => getProductImages(p.image_url).length > 0) || null;
+  const toggleWishlist = (product) => {
+    const idKey = String(product.id);
+    const exists = wishlistIds.includes(idKey);
+    playClick();
+    setWishlistIds((prev) => {
+      const next = exists ? prev.filter((id) => id !== idKey) : [idKey, ...prev];
+      try {
+        localStorage.setItem(WISHLIST_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // ignore storage quota errors
+      }
+      return next;
+    });
+    showToast(
+      exists ? `นำ "${product.name}" ออกจากรายการโปรดแล้ว` : `เพิ่ม "${product.name}" ในรายการโปรดแล้ว`,
+      'success'
+    );
+  };
+
+  const wishlistProducts = products.filter((p) => wishlistIds.includes(String(p.id)));
+
+  const heroProduct =
+    products.find((p) =>
+      getProductImages(p.image_url).some((u) => u.includes('hero-lookbook'))
+    ) ||
+    products.find((p) => /campaign\s*01|layered\s*set/i.test(p.name || '')) ||
+    products.find((p) => getProductImages(p.image_url).length > 0) ||
+    null;
   const unreadNotificationCount = appNotifications.reduce(
     (count, notification) => count + (notification.read ? 0 : 1),
     0
@@ -1742,18 +1819,83 @@ function App() {
               <>
                 <button
                   type="button"
-                  className={`header-link ${view === 'store' ? 'active' : ''}`}
+                  className={`header-link ${view === 'store' && selectedCategory === 'all' ? 'active' : ''}`}
                   onClick={() => {
                     setView('store');
                     setSelectedCategory('all');
+                    setIsProductMenuOpen(false);
                   }}
                 >
                   SHOP
                 </button>
+                <div className="product-nav-wrap" ref={productMenuRef}>
+                  <button
+                    type="button"
+                    aria-expanded={isProductMenuOpen}
+                    aria-haspopup="menu"
+                    className={`header-link product-nav-trigger ${isProductMenuOpen || (view === 'store' && selectedCategory !== 'all') ? 'active' : ''}`}
+                    onClick={() => {
+                      playClick();
+                      setIsSearchOpen(false);
+                      setIsProductMenuOpen((prev) => !prev);
+                    }}
+                  >
+                    <span>PRODUCT</span>
+                    <span className={`nav-caret ${isProductMenuOpen ? 'open' : ''}`} aria-hidden="true">▾</span>
+                  </button>
+
+                  {isProductMenuOpen && (
+                    <div className="product-nav-dropdown" role="menu" aria-label="Product categories">
+                      <div className="product-nav-header">
+                        <span className="signal-dot" aria-hidden="true" />
+                        <span>COLLECTIONS / CATEGORIES</span>
+                      </div>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className={`product-nav-item ${selectedCategory === 'all' ? 'active' : ''}`}
+                        onClick={() => {
+                          playClick();
+                          setSelectedCategory('all');
+                          setIsProductMenuOpen(false);
+                          scrollToCatalog();
+                        }}
+                      >
+                        <span>ALL ARCHIVE</span>
+                        <span className="product-nav-count">{products.length}</span>
+                      </button>
+                      {categories.map((cat) => {
+                        const catCount = products.filter(
+                          (p) => String(p.category_id) === String(cat.id)
+                        ).length;
+                        return (
+                          <button
+                            key={cat.id}
+                            type="button"
+                            role="menuitem"
+                            className={`product-nav-item ${String(selectedCategory) === String(cat.id) ? 'active' : ''}`}
+                            onClick={() => {
+                              playClick();
+                              setSelectedCategory(cat.id);
+                              setIsProductMenuOpen(false);
+                              scrollToCatalog();
+                            }}
+                          >
+                            <span>{cat.name}</span>
+                            <span className="product-nav-count">{catCount}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
                 <button
                   type="button"
                   className={`header-link ${view === 'orders' ? 'active' : ''}`}
-                  onClick={() => setView('orders')}
+                  onClick={() => {
+                    setIsProductMenuOpen(false);
+                    setView('orders');
+                  }}
                 >
                   <span className="label-desktop">MY ORDERS</span>
                   <span className="label-mobile">ORDERS</span>
@@ -1801,15 +1943,55 @@ function App() {
             ) : (
               <>
                 {view === 'store' && (
-                  <button
-                    type="button"
-                    className={`icon-action-btn ${isSearchOpen ? 'active' : ''}`}
-                    aria-label="Search products"
-                    onClick={() => setIsSearchOpen((prev) => !prev)}
-                  >
-                    {isSearchOpen ? <IconClose /> : <IconSearch />}
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      className="header-search-pill"
+                      aria-label="เปิดแถบค้นหาสินค้า"
+                      onClick={() => {
+                        setIsProductMenuOpen(false);
+                        setIsSearchOpen(true);
+                      }}
+                    >
+                      <span className={`pill-placeholder-text ${search ? 'has-value' : ''}`}>
+                        {search || 'คุณกำลังมองหาอะไรอยู่?'}
+                      </span>
+                      <span className="pill-search-btn" aria-hidden="true">
+                        <IconSearch />
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      className={`icon-action-btn mobile-search-toggle ${isSearchOpen ? 'active' : ''}`}
+                      aria-label="Search products"
+                      onClick={() => {
+                        setIsProductMenuOpen(false);
+                        setIsSearchOpen((prev) => !prev);
+                      }}
+                    >
+                      {isSearchOpen ? <IconClose /> : <IconSearch />}
+                    </button>
+                  </>
                 )}
+
+                <button
+                  type="button"
+                  className={`wishlist-header-btn ${view === 'wishlist' ? 'active' : ''}`}
+                  aria-label={`รายการโปรด (${wishlistProducts.length} ชิ้น)`}
+                  title="รายการโปรด"
+                  onClick={() => {
+                    playClick();
+                    setIsProductMenuOpen(false);
+                    setIsSearchOpen(false);
+                    setView((prev) => (prev === 'wishlist' ? 'store' : 'wishlist'));
+                  }}
+                >
+                  <IconHeart filled={view === 'wishlist'} size={18} />
+                  {wishlistProducts.length > 0 && (
+                    <span className="wishlist-count-badge">{wishlistProducts.length}</span>
+                  )}
+                </button>
 
                 <button
                   type="button"
@@ -1839,34 +2021,71 @@ function App() {
           </div>
         </div>
 
-        {/* แถบค้นหาแบบพับเก็บได้ */}
+        {/* แถบค้นหาสไตล์ Editorial (เปิดเมื่อกดช่อง Pill ด้านบน) */}
         {view === 'store' && isSearchOpen && (
           <div className="search-drawer">
-            <form
-              className="search-drawer-inner"
-              onSubmit={(e) => {
-                e.preventDefault();
-                scrollToCatalog();
-              }}
-            >
-              <IconSearch />
-              <input
-                type="text"
-                autoFocus
-                placeholder="ค้นหาชื่อสินค้า เช่น Hoodie, Heavy Tee, Cargo..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-              {search && (
+            <div className="search-drawer-inner">
+              <form
+                className="search-bar-form"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  scrollToCatalog();
+                }}
+              >
+                <div className="search-input-shell">
+                  <span className="search-input-icon" aria-hidden="true">
+                    <IconSearch />
+                  </span>
+                  <input
+                    type="text"
+                    autoFocus
+                    placeholder="คุณกำลังมองหาอะไรอยู่? เช่น Hoodie, Jacket, Cargo..."
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                  />
+                  {search && (
+                    <button
+                      type="button"
+                      className="search-clear-icon"
+                      aria-label="ล้างคำค้นหา"
+                      onClick={() => setSearch('')}
+                    >
+                      <IconClose />
+                    </button>
+                  )}
+                </div>
+
+                <button type="submit" className="search-submit-btn">
+                  SEARCH
+                </button>
                 <button
                   type="button"
-                  className="search-clear-btn"
-                  onClick={() => setSearch('')}
+                  className="search-dismiss-btn"
+                  aria-label="ย้อนกลับและปิดแถบค้นหา"
+                  onClick={() => setIsSearchOpen(false)}
                 >
-                  ล้างคำค้น
+                  Back
                 </button>
-              )}
-            </form>
+              </form>
+
+              <div className="search-quick-row">
+                <span className="search-quick-label">POPULAR:</span>
+                {['Hoodie', 'Jacket', 'Cargo', 'Bodysuit', 'Boot', 'Runner', 'Tee'].map((term) => (
+                  <button
+                    key={term}
+                    type="button"
+                    className={`search-quick-pill ${search.toLowerCase() === term.toLowerCase() ? 'active' : ''}`}
+                    onClick={() => {
+                      playClick();
+                      setSearch(term);
+                      scrollToCatalog();
+                    }}
+                  >
+                    {term}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
         )}
       </header>
@@ -2035,7 +2254,7 @@ function App() {
 
                   return (
                     <article
-                      className="product-card"
+                      className={`product-card${isOutOfStock ? ' is-soldout' : ''}`}
                       key={`${selectedCategory}-${product.id}`}
                       style={{ '--card-delay': `${idx * 55}ms` }}
                       onMouseEnter={() => playHoverTick()}
@@ -2077,7 +2296,10 @@ function App() {
                         )}
 
                         {isOutOfStock ? (
-                          <span className="media-badge soldout">SOLD OUT</span>
+                          <span className="media-badge soldout">
+                            <span className="signal-dot" aria-hidden="true" />
+                            <span>SOLD OUT</span>
+                          </span>
                         ) : isLowStock ? (
                           <span className="media-badge low">
                             <span className="signal-dot" aria-hidden="true" />
@@ -2089,6 +2311,22 @@ function App() {
                             <span>NEW DROP</span>
                           </span>
                         ) : null}
+
+                        <button
+                          type="button"
+                          className={`wishlist-card-btn ${wishlistIds.includes(String(product.id)) ? 'is-liked' : ''}`}
+                          aria-label={
+                            wishlistIds.includes(String(product.id))
+                              ? `นำ ${product.name} ออกจากรายการโปรด`
+                              : `เพิ่ม ${product.name} ในรายการโปรด`
+                          }
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleWishlist(product);
+                          }}
+                        >
+                          <IconHeart filled={wishlistIds.includes(String(product.id))} size={16} />
+                        </button>
 
                         {imgs.length > 1 && hoverAngle[product.id] !== undefined && (
                           <div className="angle-bars">
@@ -2440,6 +2678,122 @@ function App() {
                 )}
               </div>
             </div>
+          </div>
+        ) : view === 'wishlist' ? (
+          <div className="wishlist-page">
+            <div className="catalog-toolbar" style={{ marginBottom: '26px' }}>
+              <div>
+                <div className="section-kicker">SAVED ARCHIVE</div>
+                <h2 className="page-title" style={{ marginBottom: '4px' }}>
+                  รายการโปรด ({wishlistProducts.length})
+                </h2>
+                <p className="muted-meta" style={{ margin: 0 }}>
+                  สินค้าที่คุณกดหัวใจเก็บไว้สำหรับเลือกซื้อภายหลัง
+                </p>
+              </div>
+              <button
+                type="button"
+                className="btn-outline"
+                onClick={() => setView('store')}
+              >
+                กลับไปหน้าร้าน
+              </button>
+            </div>
+
+            {wishlistProducts.length === 0 ? (
+              <div className="empty-orders-box">
+                <div className="empty-orders-title">ยังไม่มีสินค้าในรายการโปรด</div>
+                <p className="muted-meta" style={{ margin: '6px 0 18px' }}>
+                  กดปุ่มหัวใจบนรูปสินค้าที่ชอบ เพื่อบันทึกไว้ที่นี่
+                </p>
+                <button
+                  type="button"
+                  className="btn-primary"
+                  onClick={() => setView('store')}
+                >
+                  ไปเลือกชมสินค้า
+                </button>
+              </div>
+            ) : (
+              <div className="product-grid">
+                {wishlistProducts.map((product, idx) => {
+                  const imgs = getProductImages(product.image_url);
+                  const activeSrc = imgs[0];
+                  const sizeOptions = getSizeOptionsForProduct(product);
+                  const catLabel = getCategoryName(product.category_id);
+                  const isOutOfStock = product.stock_quantity <= 0;
+                  const hoveredSize = cardHoverSize[product.id];
+                  const activeHint = hoveredSize
+                    ? `${hoveredSize} · ${getSizeMeasurement(hoveredSize)}`
+                    : 'กดไซส์เพื่อเพิ่มลงถุงทันที';
+
+                  return (
+                    <article
+                      className={`product-card${isOutOfStock ? ' is-soldout' : ''}`}
+                      key={`wish-${product.id}`}
+                      style={{ '--card-delay': `${idx * 45}ms` }}
+                    >
+                      <div className="product-media" onClick={() => openQuickView(product)}>
+                        {activeSrc ? (
+                          <img src={activeSrc} alt={product.name} draggable={false} className="product-photo" />
+                        ) : (
+                          <div className="product-no-photo">NO IMAGE</div>
+                        )}
+
+                        {isOutOfStock && (
+                          <span className="media-badge soldout">
+                            <span className="signal-dot" aria-hidden="true" />
+                            <span>SOLD OUT</span>
+                          </span>
+                        )}
+
+                        <button
+                          type="button"
+                          className="wishlist-card-btn is-liked"
+                          aria-label={`นำ ${product.name} ออกจากรายการโปรด`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleWishlist(product);
+                          }}
+                        >
+                          <IconHeart filled size={16} />
+                        </button>
+
+                        {!isOutOfStock && (
+                          <div className="quick-add-panel" onClick={(e) => e.stopPropagation()}>
+                            <div className="quick-add-caption">
+                              <span className="qa-label">QUICK ADD</span>
+                              <span className="qa-measure">{activeHint}</span>
+                            </div>
+                            <div className="quick-add-sizes">
+                              {sizeOptions.map((sz) => (
+                                <button
+                                  key={sz}
+                                  type="button"
+                                  className="qa-size-btn"
+                                  onMouseEnter={() =>
+                                    setCardHoverSize((prev) => ({ ...prev, [product.id]: sz }))
+                                  }
+                                  onClick={() => addToCart(product, sz)}
+                                >
+                                  {sz}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="product-meta" onClick={() => openQuickView(product)}>
+                        {catLabel && <div className="product-cat">{catLabel}</div>}
+                        <h3 className="product-title">{product.name}</h3>
+                        <div className="product-price">฿{Number(product.price).toLocaleString()}</div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
           </div>
         ) : !adminToken ? (
           <div className="page-narrow">
@@ -3038,18 +3392,28 @@ function App() {
                   )}
                 </div>
 
-                <button
-                  type="button"
-                  className="btn-primary full"
-                  disabled={qOutOfStock}
-                  onClick={() => {
-                    addToCart(quickViewProduct, quickViewSize);
-                    closeQuickView();
-                    setIsCartOpen(true);
-                  }}
-                >
-                  {qOutOfStock ? 'SOLD OUT' : `ADD TO BAG — ฿${Number(quickViewProduct.price).toLocaleString()}`}
-                </button>
+                <div className="qv-action-row">
+                  <button
+                    type="button"
+                    className="btn-primary full"
+                    disabled={qOutOfStock}
+                    onClick={() => {
+                      addToCart(quickViewProduct, quickViewSize);
+                      closeQuickView();
+                      setIsCartOpen(true);
+                    }}
+                  >
+                    {qOutOfStock ? 'SOLD OUT' : `ADD TO BAG — ฿${Number(quickViewProduct.price).toLocaleString()}`}
+                  </button>
+                  <button
+                    type="button"
+                    className={`qv-wishlist-btn ${wishlistIds.includes(String(quickViewProduct.id)) ? 'is-liked' : ''}`}
+                    aria-label="บันทึกในรายการโปรด"
+                    onClick={() => toggleWishlist(quickViewProduct)}
+                  >
+                    <IconHeart filled={wishlistIds.includes(String(quickViewProduct.id))} size={18} />
+                  </button>
+                </div>
               </div>
             </div>
           </div>
