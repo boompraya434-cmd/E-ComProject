@@ -1,5 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import api from './services/api';
+import {
+  isSfxEnabled,
+  setSfxEnabled,
+  playHoverTick,
+  playClick,
+  playThemeToggle,
+  playAddToBag,
+  playDrawerWhoosh,
+  playErrorTone,
+} from './utils/sfx';
 import './App.css';
 
 const CART_STORAGE_KEY = 'void_streetwear_cart_v1';
@@ -119,6 +129,23 @@ const IconSun = ({ size = 16, strokeWidth = 2 }) => (
 const IconMoon = ({ size = 15, strokeWidth = 2 }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
     <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+  </svg>
+);
+
+const IconSound = ({ on }) => (
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+    {on ? (
+      <>
+        <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+        <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+      </>
+    ) : (
+      <>
+        <line x1="22" y1="9" x2="16" y2="15" />
+        <line x1="16" y1="9" x2="22" y2="15" />
+      </>
+    )}
   </svg>
 );
 
@@ -247,6 +274,7 @@ function App() {
   const [hoverAngle, setHoverAngle] = useState({});
   const [isSizeChartOpen, setIsSizeChartOpen] = useState(false);
   const [isApiOpen, setIsApiOpen] = useState(false);
+  const [sfxOn, setSfxOn] = useState(() => isSfxEnabled());
   const [toast, setToast] = useState(null);
   const [isNotificationCenterOpen, setIsNotificationCenterOpen] = useState(false);
   const notificationCenterOpenRef = useRef(false);
@@ -263,6 +291,9 @@ function App() {
   const appNotificationIdsRef = useRef(new Set(appNotifications.map((item) => item.id)));
 
   const showToast = useCallback((message, type = 'success') => {
+    if (type === 'error') {
+      playErrorTone();
+    }
     setToast({ message, type });
     setTimeout(() => {
       setToast((prev) => (prev?.message === message ? null : prev));
@@ -307,11 +338,14 @@ function App() {
   const [checkoutStep, setCheckoutStep] = useState('details');
   const [paymentMethod, setPaymentMethod] = useState('COD');
 
-  // หน้าต่างจ่ายเงิน QR PromptPay
+  // หน้าต่างจ่ายเงิน QR PromptPay + แนบสลิป (Base64 ไม่ใช้ multer)
   const [paymentModal, setPaymentModal] = useState(null);
   const [paymentNow, setPaymentNow] = useState(() => Date.now());
   const [paymentConfirming, setPaymentConfirming] = useState(false);
   const [paymentError, setPaymentError] = useState('');
+  const [slipPreviewData, setSlipPreviewData] = useState('');
+  const [slipFileName, setSlipFileName] = useState('');
+  const [slipProcessing, setSlipProcessing] = useState(false);
 
   // ฟอร์มเพิ่ม/แก้ไขสินค้า (Admin)
   const [editingId, setEditingId] = useState(null);
@@ -515,7 +549,17 @@ function App() {
   };
 
   const toggleTheme = () => {
-    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+    setTheme((prev) => {
+      const next = prev === 'dark' ? 'light' : 'dark';
+      playThemeToggle(next === 'dark');
+      return next;
+    });
+  };
+
+  const toggleSfx = () => {
+    const next = !sfxOn;
+    setSfxOn(next);
+    setSfxEnabled(next);
   };
 
   useEffect(() => {
@@ -574,12 +618,14 @@ function App() {
   };
 
   const openQuickView = (product) => {
+    playDrawerWhoosh(true);
     setQuickViewProduct(product);
     setQuickViewAngle(0);
     setQuickViewSize(selectedSizes[product.id] || getDefaultSize(product));
   };
 
   const closeQuickView = () => {
+    playDrawerWhoosh(false);
     setQuickViewProduct(null);
   };
 
@@ -1198,6 +1244,7 @@ function App() {
       return [...prev, { ...product, size, cartKey: key, quantity: 1 }];
     });
 
+    playAddToBag();
     showToast(`เพิ่ม ${product.name} (${size}) ลงถุงช้อปปิ้งแล้ว`);
   };
 
@@ -1316,6 +1363,8 @@ function App() {
 
       if (res.data.payment?.method === 'QR') {
         setPaymentError('');
+        setSlipPreviewData('');
+        setSlipFileName('');
         setPaymentNow(Date.now());
         setPaymentModal({
           orderId: createdOrder.id,
@@ -1403,15 +1452,75 @@ function App() {
     setExpandedMyOrderId((prev) => (prev === idStr ? null : prev));
   };
 
+  const compressSlipToDataUrl = (file) =>
+    new Promise((resolve, reject) => {
+      if (!file || !file.type.startsWith('image/')) {
+        reject(new Error('กรุณาเลือกไฟล์รูปภาพ (.jpg, .png, .webp)'));
+        return;
+      }
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('อ่านไฟล์รูปภาพไม่สำเร็จ'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('ไฟล์รูปภาพเสียหายหรือไม่รองรับ'));
+        img.onload = () => {
+          const maxDim = 1200;
+          let { width, height } = img;
+          if (width > maxDim || height > maxDim) {
+            const ratio = Math.min(maxDim / width, maxDim / height);
+            width = Math.round(width * ratio);
+            height = Math.round(height * ratio);
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            resolve(String(reader.result));
+            return;
+          }
+          ctx.drawImage(img, 0, 0, width, height);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.84);
+          resolve(dataUrl);
+        };
+        img.src = String(reader.result);
+      };
+      reader.readAsDataURL(file);
+    });
+
+  const handleSelectSlipFile = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setPaymentError('');
+    setSlipProcessing(true);
+    try {
+      const dataUrl = await compressSlipToDataUrl(file);
+      setSlipPreviewData(dataUrl);
+      setSlipFileName(file.name);
+      playClick();
+    } catch (err) {
+      setPaymentError(err instanceof Error ? err.message : 'ไม่สามารถประมวลผลรูปสลิปได้');
+      playErrorTone();
+    } finally {
+      setSlipProcessing(false);
+    }
+  };
+
   const handleConfirmQrPayment = async (e) => {
     e.preventDefault();
     if (!paymentModal || paymentModal.customerConfirmed || paymentConfirming) return;
+    if (!slipPreviewData) {
+      setPaymentError('กรุณาแนบรูปสลิปการโอนเงินก่อนกดยืนยัน');
+      playErrorTone();
+      return;
+    }
     setPaymentError('');
     setPaymentConfirming(true);
     try {
       const res = await api.post(
         `/orders/${paymentModal.orderId}/confirm-payment`,
-        { payment_token: paymentModal.paymentToken },
+        { payment_token: paymentModal.paymentToken, slip_data: slipPreviewData },
         { headers: { 'x-payment-token': paymentModal.paymentToken } }
       );
       setPaymentModal((prev) =>
@@ -1429,6 +1538,7 @@ function App() {
           String(ref.id) === String(paymentModal.orderId)
             ? {
                 ...ref,
+                has_slip: true,
                 expires_at: res.data.expires_at,
                 customer_confirmed_at: res.data.customer_confirmed_at,
               }
@@ -1436,10 +1546,11 @@ function App() {
         )
       );
       void refreshMyOrders();
+      playAddToBag();
       pushAppNotification(
         `customer-order-${paymentModal.orderId}-confirmed`,
-        `ยืนยันออเดอร์ #${paymentModal.orderId} แล้ว`,
-        'ออเดอร์กำลังรอร้านค้าตรวจสอบการชำระเงิน'
+        `แนบสลิปออเดอร์ #${paymentModal.orderId} แล้ว`,
+        'ออเดอร์กำลังรอร้านค้าตรวจสอบสลิปการโอนเงิน'
       );
       setPaymentNow(Date.now());
     } catch (err) {
@@ -1588,7 +1699,6 @@ function App() {
   });
 
   const heroProduct = products.find((p) => getProductImages(p.image_url).length > 0) || null;
-  const heroImg = heroProduct ? getProductImages(heroProduct.image_url)[0] : '';
   const unreadNotificationCount = appNotifications.reduce(
     (count, notification) => count + (notification.read ? 0 : 1),
     0
@@ -1703,12 +1813,26 @@ function App() {
 
                 <button
                   type="button"
+                  className={`sfx-toggle-btn ${sfxOn ? 'is-on' : ''}`}
+                  aria-label={sfxOn ? 'Mute sound effects' : 'Enable sound effects'}
+                  title={sfxOn ? 'ปิดเสียง SFX' : 'เปิดเสียง SFX'}
+                  onClick={toggleSfx}
+                >
+                  <IconSound on={sfxOn} />
+                  <span className="hide-mobile">{sfxOn ? 'SFX ON' : 'SFX OFF'}</span>
+                </button>
+
+                <button
+                  type="button"
                   className="bag-trigger"
                   aria-label={`Open bag (${totalItems} items)`}
-                  onClick={() => setIsCartOpen(true)}
+                  onClick={() => {
+                    playDrawerWhoosh(true);
+                    setIsCartOpen(true);
+                  }}
                 >
                   <IconBag />
-                  <span className="bag-count">{totalItems}</span>
+                  <span className={`bag-count ${totalItems > 0 ? 'has-items' : ''}`}>{totalItems}</span>
                 </button>
               </>
             )}
@@ -1749,9 +1873,13 @@ function App() {
 
       {/* Editorial Hero Split */}
       {view === 'store' && (
-        <section className="hero-editorial">
+        <>
+          <section className="hero-editorial">
           <div className="hero-copy-col">
-            <div className="hero-eyebrow">NEW ARRIVAL / 2026</div>
+            <div className="hero-eyebrow">
+              <span className="signal-dot" aria-hidden="true" />
+              <span>NEW DROP / 2026 ARCHIVE</span>
+            </div>
             <h1 className="hero-headline">
               BUILT FOR
               <br />
@@ -1772,28 +1900,58 @@ function App() {
                 SIZE GUIDE
               </button>
             </div>
+            <div className="hero-editorial-meta">
+              <span>01 / TECHNICAL SHELLS</span>
+              <span>02 / HEAVYWEIGHT KNITS</span>
+              <span>03 / MONOLITH FOOTWEAR</span>
+            </div>
           </div>
 
           <div className="hero-visual-col">
-            {heroProduct && heroImg ? (
-              <button
-                type="button"
-                className="hero-feature-frame"
-                onClick={() => openQuickView(heroProduct)}
-              >
-                <img src={heroImg} alt={heroProduct.name} className="hero-feature-img" />
-                <div className="hero-feature-caption">
-                  <span>{heroProduct.name}</span>
-                  <span>฿{Number(heroProduct.price).toLocaleString()}</span>
-                </div>
-              </button>
-            ) : (
-              <div className="hero-placeholder-block">
-                <span>VOID® ARCHIVE</span>
+            <button
+              type="button"
+              className="hero-feature-frame"
+              onClick={() => (heroProduct ? openQuickView(heroProduct) : scrollToCatalog())}
+            >
+              <img
+                src="/images/hero-lookbook.jpg"
+                alt="VOID® Editorial Lookbook Campaign"
+                className="hero-feature-img"
+              />
+              <div className="hero-campaign-tag">
+                <span className="signal-dot" aria-hidden="true" />
+                <span>VOID® ARCHIVE — CAMPAIGN 01</span>
               </div>
-            )}
+              <div className="hero-feature-caption">
+                <span>{heroProduct ? heroProduct.name : 'FW26 EDITORIAL LOOKBOOK'}</span>
+                <span className="hero-caption-price">
+                  {heroProduct ? `฿${Number(heroProduct.price).toLocaleString()} →` : 'EXPLORE →'}
+                </span>
+              </div>
+            </button>
           </div>
         </section>
+
+        {/* Kinetic Editorial Marquee */}
+        <div className="editorial-marquee" aria-hidden="true">
+          <div className="marquee-track">
+            {[0, 1].map((loopIdx) => (
+              <div className="marquee-group" key={loopIdx}>
+                <span>FW26 ARCHIVE — DROP 01</span>
+                <span className="signal-dot" />
+                <span>OVERSIZED SILHOUETTES</span>
+                <span className="signal-dot" />
+                <span>TECHNICAL SHELLS &amp; HEAVYWEIGHT KNITS</span>
+                <span className="signal-dot" />
+                <span>MONOLITH FOOTWEAR</span>
+                <span className="signal-dot" />
+                <span>PROMPTPAY QR &amp; COD AVAILABLE</span>
+                <span className="signal-dot" />
+              </div>
+            ))}
+          </div>
+        </div>
+        </>
       )}
 
       <main className="main-content" id="catalog-section">
@@ -1805,7 +1963,10 @@ function App() {
                   role="tab"
                   aria-selected={selectedCategory === 'all'}
                   className={`cat-tab ${selectedCategory === 'all' ? 'active' : ''}`}
-                  onClick={() => setSelectedCategory('all')}
+                  onClick={() => {
+                    playClick();
+                    setSelectedCategory('all');
+                  }}
                 >
                   ALL
                 </button>
@@ -1815,7 +1976,10 @@ function App() {
                     role="tab"
                     aria-selected={String(selectedCategory) === String(cat.id)}
                     className={`cat-tab ${String(selectedCategory) === String(cat.id) ? 'active' : ''}`}
-                    onClick={() => setSelectedCategory(cat.id)}
+                    onClick={() => {
+                      playClick();
+                      setSelectedCategory(cat.id);
+                    }}
                   >
                     {cat.name}
                   </button>
@@ -1855,7 +2019,7 @@ function App() {
               </div>
             ) : (
               <div className="product-grid">
-                {filteredProducts.map((product) => {
+                {filteredProducts.map((product, idx) => {
                   const imgs = getProductImages(product.image_url);
                   const currentIdx = hoverAngle[product.id] ?? 0;
                   const activeSrc = imgs[currentIdx] || imgs[0];
@@ -1863,13 +2027,19 @@ function App() {
                   const catLabel = getCategoryName(product.category_id);
                   const isOutOfStock = product.stock_quantity <= 0;
                   const isLowStock = product.stock_quantity > 0 && product.stock_quantity <= 5;
+                  const isNewDrop = !isOutOfStock && (idx === 0 || idx === 2 || idx === 5);
                   const hoveredSize = cardHoverSize[product.id];
                   const activeHint = hoveredSize
                     ? `${hoveredSize} · ${getSizeMeasurement(hoveredSize)}`
                     : 'กดไซส์เพื่อเพิ่มลงถุงทันที';
 
                   return (
-                    <article className="product-card" key={product.id}>
+                    <article
+                      className="product-card"
+                      key={`${selectedCategory}-${product.id}`}
+                      style={{ '--card-delay': `${idx * 55}ms` }}
+                      onMouseEnter={() => playHoverTick()}
+                    >
                       <div
                         className="product-media"
                         onClick={() => openQuickView(product)}
@@ -1909,7 +2079,15 @@ function App() {
                         {isOutOfStock ? (
                           <span className="media-badge soldout">SOLD OUT</span>
                         ) : isLowStock ? (
-                          <span className="media-badge low">เหลือ {product.stock_quantity}</span>
+                          <span className="media-badge low">
+                            <span className="signal-dot" aria-hidden="true" />
+                            <span>เหลือ {product.stock_quantity} ชิ้น</span>
+                          </span>
+                        ) : isNewDrop ? (
+                          <span className="media-badge new-drop">
+                            <span className="signal-dot" aria-hidden="true" />
+                            <span>NEW DROP</span>
+                          </span>
                         ) : null}
 
                         {imgs.length > 1 && hoverAngle[product.id] !== undefined && (
@@ -2961,18 +3139,64 @@ function App() {
                   <img src={PROMPTPAY_QR_IMAGE} alt="Thai QR Payment PromptPay" className="qr-img" />
                   <p className="qr-payment-instructions">
                     QR นี้ไม่ใส่ยอดอัตโนมัติ กรุณากรอกยอดตามที่แสดงด้านบนในแอปธนาคาร
-                    และตรวจชื่อผู้รับก่อนยืนยัน จากนั้นกดปุ่มยืนยันด้านล่าง
+                    แล้วแนบรูปสลิปการโอนเงินด้านล่างก่อนกดยืนยัน
                   </p>
-                                  </div>
+                </div>
 
                 <form className="clean-form" onSubmit={handleConfirmQrPayment} style={{ marginTop: '16px' }}>
+                  <div className="slip-upload-box">
+                    <div className="slip-upload-head">
+                      <span>แนบสลิปการโอนเงิน *</span>
+                      {slipFileName && <span className="muted-meta">{slipFileName}</span>}
+                    </div>
+                    {slipPreviewData ? (
+                      <div className="slip-upload-preview-wrap">
+                        <img src={slipPreviewData} alt="ตัวอย่างสลิปที่แนบ" className="slip-upload-preview" />
+                        <div className="slip-upload-actions">
+                          <label className="btn-inline" style={{ cursor: 'pointer' }}>
+                            เปลี่ยนรูปสลิป
+                            <input
+                              type="file"
+                              accept="image/jpeg,image/png,image/webp"
+                              hidden
+                              onChange={handleSelectSlipFile}
+                            />
+                          </label>
+                          <button
+                            type="button"
+                            className="btn-danger-outline"
+                            onClick={() => {
+                              setSlipPreviewData('');
+                              setSlipFileName('');
+                            }}
+                          >
+                            ลบรูป
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <label className="slip-dropzone">
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          hidden
+                          onChange={handleSelectSlipFile}
+                        />
+                        <span className="slip-dropzone-title">
+                          {slipProcessing ? 'กำลังประมวลผลรูปสลิป...' : '+ คลิกเพื่อเลือกรูปสลิปโอนเงิน'}
+                        </span>
+                        <span className="muted-meta">รองรับ JPG, PNG, WEBP (บันทึกลงฐานข้อมูลโดยตรง)</span>
+                      </label>
+                    )}
+                  </div>
+
                   {paymentError && <div className="alert-error">{paymentError}</div>}
                   <button
                     type="submit"
                     className="btn-primary full"
-                    disabled={paymentConfirming || paymentRemainingSeconds <= 0}
+                    disabled={paymentConfirming || slipProcessing || paymentRemainingSeconds <= 0}
                   >
-                    {paymentConfirming ? 'กำลังส่งคำยืนยัน...' : 'ชำระแล้ว — ยืนยันคำสั่งซื้อ'}
+                    {paymentConfirming ? 'กำลังส่งสลิปและยืนยัน...' : 'ส่งสลิปและยืนยันคำสั่งซื้อ'}
                   </button>
                   <button
                     type="button"
@@ -3218,7 +3442,14 @@ function App() {
           <aside className="bag-drawer" onMouseDown={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h3>BAG ({totalItems})</h3>
-              <button type="button" className="icon-action-btn" onClick={() => setIsCartOpen(false)}>
+              <button
+                type="button"
+                className="icon-action-btn"
+                onClick={() => {
+                  playDrawerWhoosh(false);
+                  setIsCartOpen(false);
+                }}
+              >
                 <IconClose />
               </button>
             </div>

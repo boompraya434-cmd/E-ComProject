@@ -63,8 +63,8 @@ const getErrorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
 app.use(cors());
-app.use(express.json());
-// ไม่เปิด static /uploads ออกสู่สาธารณะแล้ว เพื่อป้องกันคนเดา URL เข้ามาดูสลิปลูกค้า
+app.use(express.json({ limit: '6mb' }));
+// ไม่เปิด static /uploads ออกสู่สาธารณะ และเก็บสลิปในฐานข้อมูลโดยตรง (ไม่ใช้ multer / โฟลเดอร์)
 
 // เทียบข้อความแบบ Constant-Time (กัน Timing Attack และเลี่ยง error กรณีความยาวไม่เท่ากัน)
 const safeEqual = (a: string, b: string) => {
@@ -689,7 +689,7 @@ app.post('/api/orders/track', async (req: Request, res: Response) => {
   }
 });
 
-// 4.2 ลูกค้ายืนยันชำระเงินโดยไม่เก็บไฟล์สลิป
+// 4.2 ลูกค้าแนบสลิป (Base64 เก็บใน DB โดยไม่ใช้ multer) และยืนยันชำระเงิน
 app.post('/api/orders/:id/confirm-payment', async (req: Request, res: Response) => {
   const id = getParam(req.params.id);
   const headerToken = req.headers['x-payment-token'];
@@ -701,6 +701,18 @@ app.post('/api/orders/:id/confirm-payment', async (req: Request, res: Response) 
         : '';
   if (!token) {
     return res.status(401).json({ message: 'ไม่พบสิทธิ์ยืนยันการชำระเงินสำหรับออเดอร์นี้' });
+  }
+
+  const rawSlipData = typeof req.body?.slip_data === 'string' ? req.body.slip_data.trim() : '';
+  if (!rawSlipData) {
+    return res.status(400).json({ message: 'กรุณาแนบรูปสลิปการโอนเงินก่อนกดยืนยัน' });
+  }
+  const slipMatch = /^data:image\/(jpeg|jpg|png|webp);base64,([A-Za-z0-9+/=]+)$/i.exec(rawSlipData);
+  if (!slipMatch) {
+    return res.status(400).json({ message: 'รองรับเฉพาะไฟล์รูปภาพสลิป (.jpg, .png, .webp) เท่านั้น' });
+  }
+  if (rawSlipData.length > 5_500_000) {
+    return res.status(400).json({ message: 'ขนาดไฟล์สลิปใหญ่เกินไป กรุณาเลือกรูปที่ขนาดไม่เกิน 4MB' });
   }
 
   const client = await pool.connect();
@@ -768,12 +780,14 @@ app.post('/api/orders/:id/confirm-payment', async (req: Request, res: Response) 
     const confirmed = await client.query(
       `UPDATE "Order"
        SET customer_confirmed_at = NOW(),
+           slip_url = $3,
+           slip_uploaded_at = NOW(),
            payment_expires_at = NOW() + ($2::integer * INTERVAL '1 day')
        WHERE id = $1
          AND status = 'PENDING'
          AND customer_confirmed_at IS NULL
-       RETURNING customer_confirmed_at, payment_expires_at`,
-      [order.id, ADMIN_PAYMENT_REVIEW_TIMEOUT_DAYS]
+       RETURNING customer_confirmed_at, slip_uploaded_at, payment_expires_at`,
+      [order.id, ADMIN_PAYMENT_REVIEW_TIMEOUT_DAYS, rawSlipData]
     );
     if ((confirmed.rowCount ?? 0) !== 1) {
       throw new Error(`ไม่สามารถบันทึกการยืนยันชำระเงินของออเดอร์ #${id} ได้`);
@@ -782,8 +796,9 @@ app.post('/api/orders/:id/confirm-payment', async (req: Request, res: Response) 
     await client.query('COMMIT');
     hasBegun = false;
     return res.json({
-      message: `ยืนยันแล้ว กำลังรอ Admin ตรวจสอบภายใน ${ADMIN_PAYMENT_REVIEW_TIMEOUT_DAYS} วัน`,
+      message: `แนบสลิปและยืนยันแล้ว กำลังรอ Admin ตรวจสอบภายใน ${ADMIN_PAYMENT_REVIEW_TIMEOUT_DAYS} วัน`,
       customer_confirmed_at: confirmed.rows[0].customer_confirmed_at,
+      slip_uploaded_at: confirmed.rows[0].slip_uploaded_at,
       expires_at: confirmed.rows[0].payment_expires_at,
     });
   } catch (error: unknown) {
@@ -914,7 +929,9 @@ app.get('/api/orders', requireAdmin, async (_req: Request, res: Response) => {
       db.orm.public.OrderItem.all(),
       db.orm.public.Product.all(),
       pool.query(
-        `SELECT id, slip_url, slip_uploaded_at, customer_confirmed_at, payment_expires_at,
+        `SELECT id,
+                CASE WHEN slip_url IS NOT NULL AND slip_url <> '' THEN 'ATTACHED' ELSE NULL END AS slip_url,
+                slip_uploaded_at, customer_confirmed_at, payment_expires_at,
                 cancel_reason, loss_reason, shipping_carrier, tracking_number, shipped_at
          FROM "Order"`
       ),
@@ -1028,7 +1045,23 @@ app.get('/api/orders/:id/slip', requireAdmin, async (req: Request, res: Response
     }
 
     const slipUrl = orderRes.rows[0].slip_url;
-    if (typeof slipUrl !== 'string' || !slipUrl.startsWith('/uploads/slips/')) {
+    if (typeof slipUrl !== 'string' || !slipUrl) {
+      return res.status(404).json({ message: 'คำสั่งซื้อนี้ยังไม่มีไฟล์สลิป' });
+    }
+
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+
+    // รองรับสลิปที่เก็บในฐานข้อมูลแบบ Base64 Data URL (ไม่ใช้ multer/โฟลเดอร์)
+    const dataUrlMatch = /^data:(image\/(?:jpeg|jpg|png|webp));base64,([A-Za-z0-9+/=]+)$/i.exec(slipUrl);
+    if (dataUrlMatch) {
+      const mimeType = dataUrlMatch[1].toLowerCase() === 'image/jpg' ? 'image/jpeg' : dataUrlMatch[1].toLowerCase();
+      const imgBuffer = Buffer.from(dataUrlMatch[2], 'base64');
+      res.setHeader('Content-Type', mimeType);
+      return res.send(imgBuffer);
+    }
+
+    if (!slipUrl.startsWith('/uploads/slips/')) {
       return res.status(404).json({ message: 'คำสั่งซื้อนี้ยังไม่มีไฟล์สลิป' });
     }
 
