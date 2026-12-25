@@ -123,6 +123,11 @@ const ensureOrderColumns = async () => {
   await pool.query(`ALTER TABLE "Order" ADD COLUMN IF NOT EXISTS loss_reason TEXT`);
   await pool.query(`ALTER TABLE "Order" ADD COLUMN IF NOT EXISTS shipping_carrier TEXT`);
   await pool.query(`ALTER TABLE "Order" ADD COLUMN IF NOT EXISTS tracking_number TEXT`);
+  // ปิดการขายสินค้าแบบ Full Set (LAYERED SET) โดยซ่อนจากหน้าร้าน แต่ยังคงข้อมูลอ้างอิงในออเดอร์เก่าไว้
+  await pool.query(`ALTER TABLE "Product" ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT TRUE`);
+  await pool.query(
+    `UPDATE "Product" SET is_active = FALSE WHERE name ILIKE '%LAYERED SET%' AND is_active = TRUE`
+  );
   await pool.query(`
     CREATE TABLE IF NOT EXISTS "InventoryLoss" (
       id SERIAL PRIMARY KEY,
@@ -348,11 +353,16 @@ app.post('/api/categories', requireAdmin, async (req: AdminRequest, res: Respons
   }
 });
 
-// 3. ดึงสินค้าทั้งหมด
+// 3. ดึงสินค้าทั้งหมด (เฉพาะที่เปิดขายอยู่)
 app.get('/api/products', async (_req: Request, res: Response) => {
   try {
-    const products = await db.orm.public.Product.all();
-    res.json(products);
+    const result = await pool.query(
+      `SELECT id, category_id, name, description, price, stock_quantity, image_url, created_at
+       FROM "Product"
+       WHERE is_active = TRUE
+       ORDER BY id ASC`
+    );
+    res.json(result.rows);
   } catch {
     res.status(500).json({ message: 'ดึงข้อมูลสินค้าไม่สำเร็จ' });
   }
@@ -1291,6 +1301,123 @@ app.post('/api/admin/inventory/losses', requireAdmin, async (req: AdminRequest, 
     }
     console.error('CREATE INVENTORY LOSS ERROR:', error);
     return res.status(500).json({ message: 'บันทึกสินค้าสูญหายไม่สำเร็จ กรุณาลองใหม่' });
+  } finally {
+    client.release();
+  }
+});
+
+// 13. ลบประวัติสินค้าสูญหาย (ทำงานภายใต้ Transaction เพื่อคืนสต็อกกลับเข้าคลังหากสินค้ายังอยู่ในระบบ)
+app.delete('/api/admin/inventory/losses/:id', requireAdmin, async (req: Request, res: Response) => {
+  const id = Number(getParam(req.params.id));
+  if (!Number.isInteger(id) || id <= 0) {
+    return res.status(400).json({ message: 'รหัสรายการสินค้าสูญหายไม่ถูกต้อง' });
+  }
+
+  const client = await pool.connect();
+  let hasBegun = false;
+  try {
+    await client.query('BEGIN');
+    hasBegun = true;
+
+    const lossRes = await client.query(
+      `SELECT id, product_id, product_name, quantity FROM "InventoryLoss" WHERE id = $1 FOR UPDATE`,
+      [id]
+    );
+    if (lossRes.rows.length === 0) {
+      throw new HttpError(404, 'ไม่พบรายการสินค้าสูญหายที่ต้องการลบ');
+    }
+
+    const loss = lossRes.rows[0];
+    const restored = await client.query(
+      `UPDATE "Product" SET stock_quantity = stock_quantity + $1 WHERE id = $2 RETURNING id`,
+      [loss.quantity, loss.product_id]
+    );
+    await client.query(`DELETE FROM "InventoryLoss" WHERE id = $1`, [id]);
+
+    await client.query('COMMIT');
+    hasBegun = false;
+    return res.json({
+      message:
+        (restored.rowCount ?? 0) > 0
+          ? `ลบประวัติสินค้าสูญหายแล้ว และคืนสต็อก "${loss.product_name}" ${loss.quantity} ชิ้นกลับเข้าคลัง`
+          : `ลบประวัติสินค้าสูญหาย "${loss.product_name}" แล้ว`,
+      stock_restored: (restored.rowCount ?? 0) > 0 ? Number(loss.quantity) : 0,
+    });
+  } catch (error: unknown) {
+    if (hasBegun) {
+      await client.query('ROLLBACK').catch(() => {});
+    }
+    if (error instanceof HttpError) {
+      return res.status(error.status).json({ message: error.message });
+    }
+    console.error('DELETE INVENTORY LOSS ERROR:', error);
+    return res.status(500).json({ message: 'ลบประวัติสินค้าสูญหายไม่สำเร็จ' });
+  } finally {
+    client.release();
+  }
+});
+
+// 14. ลบคำสั่งซื้อ (ลบ OrderItem ก่อนลบ Order; คืนสต็อกเฉพาะออเดอร์ที่ยังไม่จัดส่งคือ PENDING/PAID)
+app.delete('/api/orders/:id', requireAdmin, async (req: Request, res: Response) => {
+  const id = Number(getParam(req.params.id));
+  if (!Number.isInteger(id) || id <= 0) {
+    return res.status(400).json({ message: 'รหัสคำสั่งซื้อไม่ถูกต้อง' });
+  }
+
+  const client = await pool.connect();
+  let hasBegun = false;
+  try {
+    await client.query('BEGIN');
+    hasBegun = true;
+
+    const orderRes = await client.query(
+      `SELECT id, status FROM "Order" WHERE id = $1 FOR UPDATE`,
+      [id]
+    );
+    if (orderRes.rows.length === 0) {
+      throw new HttpError(404, 'ไม่พบคำสั่งซื้อที่ต้องการลบ');
+    }
+
+    const order = orderRes.rows[0];
+    let stockRestored = 0;
+    if (order.status === 'PENDING' || order.status === 'PAID') {
+      const itemsRes = await client.query(
+        `SELECT product_id, quantity FROM "OrderItem" WHERE order_id = $1`,
+        [id]
+      );
+      const aggregated = aggregateOrderItems(itemsRes.rows);
+      for (const item of aggregated) {
+        const upd = await client.query(
+          `UPDATE "Product" SET stock_quantity = stock_quantity + $1 WHERE id = $2 RETURNING id`,
+          [item.quantity, item.product_id]
+        );
+        if ((upd.rowCount ?? 0) > 0) {
+          stockRestored += item.quantity;
+        }
+      }
+    }
+
+    await client.query(`DELETE FROM "OrderItem" WHERE order_id = $1`, [id]);
+    await client.query(`DELETE FROM "Order" WHERE id = $1`, [id]);
+
+    await client.query('COMMIT');
+    hasBegun = false;
+    return res.json({
+      message:
+        stockRestored > 0
+          ? `ลบคำสั่งซื้อ #${id} แล้ว และคืนสต็อก ${stockRestored} ชิ้นกลับเข้าคลัง`
+          : `ลบคำสั่งซื้อ #${id} เรียบร้อยแล้ว`,
+      stock_restored: stockRestored,
+    });
+  } catch (error: unknown) {
+    if (hasBegun) {
+      await client.query('ROLLBACK').catch(() => {});
+    }
+    if (error instanceof HttpError) {
+      return res.status(error.status).json({ message: error.message });
+    }
+    console.error('DELETE ORDER ERROR:', error);
+    return res.status(500).json({ message: 'ลบคำสั่งซื้อไม่สำเร็จ' });
   } finally {
     client.release();
   }

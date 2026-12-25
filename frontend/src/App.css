@@ -1260,11 +1260,53 @@ code {
 }
 
 .catalog-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
   font-size: 11px;
   font-weight: 500;
   letter-spacing: 0.1em;
   color: var(--ink-muted);
   white-space: nowrap;
+}
+
+.stock-toggle-btn {
+  border: 1px solid var(--line-input);
+  background: var(--bg);
+  color: var(--ink-soft);
+  padding: 6px 11px;
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.stock-toggle-btn:hover {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.stock-toggle-btn.active {
+  background: var(--ink);
+  color: var(--bg);
+  border-color: var(--ink);
+}
+
+.catalog-sort-select {
+  border: 1px solid var(--line-input);
+  background: var(--bg);
+  color: var(--ink);
+  padding: 6px 10px;
+  font-size: 11.5px;
+  font-weight: 500;
+  outline: none;
+  cursor: pointer;
+}
+
+.catalog-sort-select:focus {
+  border-color: var(--ink);
 }
 
 .active-search-note {
@@ -3247,5 +3289,241 @@ code {
   .bag-drawer {
     max-width: 100%;
     border-left: none;
+  }
+}
+
+/* ===========================
+   PASSWORD TOGGLE & BAG TRASH & LOOKBOOK MODAL
+   =========================== */
+
+.password-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.password-field input {
+  padding-right: 44px;
+}
+
+.password-toggle-btn {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  color: var(--ink-soft);
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: color 0.15s ease;
+}
+
+.password-toggle-btn:hover {
+  color: var(--ink);
+}
+
+.bag-item-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.bag-item-head .bag-item-title {
+  margin-bottom: 0;
+}
+
+.bag-remove-btn {
+  background: none;
+  border: 1px solid transparent;
+  color: var(--ink-muted);
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  padding: 0;
+  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.bag-remove-btn:hover {
+  color: var(--accent-danger);
+  border-color: var(--danger-border);
+  background: var(--danger-bg);
+}
+
+.table-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lookbook-modal {
+  max-width: 680px;
+}
+
+.lookbook-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.lookbook-row {
+  display: flex;
+  gap: 16px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface-soft);
+}
+
+.lookbook-thumb {
+  width: 88px;
+  height: 112px;
+  background: var(--surface);
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.lookbook-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  mix-blend-mode: var(--photo-blend);
+  filter: var(--photo-filter);
+}
+
+.lookbook-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.lookbook-cat {
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  margin-bottom: 4px;
+}
+
+.lookbook-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  margin-bottom: 6px;
+}
+
+.lookbook-price {
+  font-size: 13.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 12px;
+}
+
+.lookbook-controls {
+  margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.lookbook-add-btn {
+  padding: 7px 14px;
+  font-size: 11.5px;
+}
+
+@media (max-width: 560px) {
+  .lookbook-row {
+    flex-direction: column;
+  }
+
+  .lookbook-thumb {
+    width: 100%;
+    height: 180px;
+  }
+}
+
+/* ===========================
+   ADMIN DASHBOARD SUMMARY
+   =========================== */
+
+.admin-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 22px;
+}
+
+.summary-kpi-card {
+  background: var(--bg-elevated);
+  border: 1px solid var(--line);
+  padding: 16px 18px;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--ink);
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+button.summary-kpi-card.interactive {
+  cursor: pointer;
+}
+
+button.summary-kpi-card.interactive:hover {
+  border-color: var(--ink);
+  background: var(--surface-soft);
+}
+
+.kpi-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.kpi-value {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.kpi-sub {
+  font-size: 12px;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.kpi-warn {
+  color: #d97706;
+}
+
+.kpi-danger {
+  color: var(--accent-danger);
+}
+
+@media (max-width: 960px) {
+  .admin-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .admin-summary-grid {
+    grid-template-columns: 1fr;
   }
 }

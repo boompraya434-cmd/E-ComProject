@@ -181,7 +181,7 @@ sequenceDiagram
 | Method | Endpoint | คำอธิบาย | Request / Query | Response ตัวอย่าง |
 | :--- | :--- | :--- | :--- | :--- |
 | `GET` | `/api/categories` | ดึงหมวดหมู่สินค้าทั้งหมด | - | `[{"id": 1, "name": "T-Shirts"}]` |
-| `GET` | `/api/products` | ดึงรายการสินค้าทั้งหมด | `?category_id=1` (Optional) | `[{"id": 10, "name": "Black Tee", "price": 590, "stock_quantity": 15, ...}]` |
+| `GET` | `/api/products` | ดึงรายการสินค้าที่เปิดขายอยู่ (`is_active = TRUE`) | `?category_id=1` (Optional) | `[{"id": 10, "name": "Black Tee", "price": 590, "stock_quantity": 15, ...}]` |
 | `GET` | `/api/settings/qr` | ดึงรูปภาพ QR Code ปัจจุบันของร้าน | - | `{"qr_code_url": "/uploads/qr-shop.png"}` |
 | `POST` | `/api/orders` | สร้างคำสั่งซื้อและตัดสต็อก | **JSON Body** *(ดูด้านล่าง)* | `201 Created` พร้อมข้อมูล Order |
 | `GET` | `/api/orders/:id` | ดูรายละเอียดบิลหลังสั่งซื้อ | `id` ของ Order | ข้อมูล Order + รายการสินค้าในบิล |
@@ -214,7 +214,9 @@ sequenceDiagram
 | `POST` | `/api/orders/:id/confirm-payment` | ลูกค้ายืนยันชำระ QR โดยไม่ส่งสลิป | JSON พร้อม payment token |
 | `GET` | `/api/orders` | ดูคำสั่งซื้อทั้งหมด (Admin) | Bearer token |
 | `PUT` | `/api/orders/:id` | อัปเดตสถานะ/บันทึกพัสดุสูญหาย | JSON พร้อมเหตุผลเมื่อยกเลิกหรือ LOST |
+| `DELETE` | `/api/orders/:id` | ลบคำสั่งซื้อ (คืนสต็อกอัตโนมัติถ้าสถานะเป็น `PENDING` หรือ `PAID`) | Bearer token |
 | `GET` / `POST` | `/api/admin/inventory/losses` | ดูประวัติ/บันทึกของหายและปรับสต็อก (Admin) | POST JSON: product, quantity, reason |
+| `DELETE` | `/api/admin/inventory/losses/:id` | ลบประวัติสินค้าสูญหาย (คืนสต็อกกลับเข้าคลัง) | Bearer token |
 
 การชำระเงิน QR ไม่รับหรือจัดเก็บสลิป ลูกค้าต้องกดยืนยันภายใน 240 วินาที
 และ Admin ตรวจสอบยอดจากช่องทางรับชำระก่อนเปลี่ยนเป็น `PAID` ภายใน 35 วัน
@@ -251,10 +253,12 @@ docker compose up -d
 ```bash
 cd backend
 npm install
-# สร้างไฟล์ .env และใส่ DATABASE_URL="postgresql://admin:password123@localhost:5432/streetwear_shop?schema=public"
-npx prisma migrate dev --name init
+# คัดลอก .env.example เป็น .env และใส่ค่า DATABASE_URL="postgresql://admin:password123@localhost:5433/streetwear_postgres"
+# รวมถึง ADMIN_USERNAME, ADMIN_PASSWORD และ JWT_SECRET
 npm run dev
 ```
+
+*(หมายเหตุ: ดูคู่มือแบบละเอียดทีละขั้นตอนและการนำเข้าข้อมูลเริ่มต้น `backend/database_backup.sql` ได้ใน [readme.txt](readme.txt))*
 
 ### ขั้นตอนที่ 3: รัน Frontend (React + Vite)
 ```bash
@@ -262,4 +266,24 @@ cd frontend
 npm install
 npm run dev
 ```
-เปิด URL ที่ Vite แสดง (ปกติ `http://localhost:5173`)
+เปิด URL ที่ Vite แสดง (ปกติ `http://localhost:5173` และหน้า Admin ที่ `http://localhost:5173/admin`)
+
+---
+
+## 📋 7. Handover Checklist (สำหรับผู้รับช่วงต่อโปรเจกต์)
+
+### สิ่งที่ทำเสร็จแล้วและพร้อมใช้งาน
+- **หน้าร้านค้า:** แยก Campaign 01 Full Set เป็นรายชิ้น (`Shop the Look`), ค้นหา, กรองหมวดหมู่, เรียงลำดับราคา/ชื่อ/มาใหม่, ปุ่มซ่อน/แสดงสินค้าหมด, Wishlist, Quick View, ตารางไซซ์, ปุ่มถังขยะลบสินค้าใน BAG, Dark/Light Mode และเสียง SFX
+- **การชำระเงิน & ติดตามออเดอร์:** PromptPay QR (จับเวลา 240 วินาที + หมดเวลาคืนสต็อกอัตโนมัติ), COD, และดึงออเดอร์ข้ามเครื่องด้วย Order ID + เบอร์โทร
+- **หน้า Admin:** ปุ่มโชว์/ซ่อนรหัสผ่านตอน Login, **Dashboard Summary** (ยอดขายรวม/วันนี้, รอตรวจสลิป, จัดส่ง/สูญหาย, แจ้งเตือนสต็อกใกล้หมด/หมด), จัดการสินค้า (เรียงลำดับ + กรองสถานะสต็อก), จัดการออเดอร์ (อัปเดตสถานะ/เลขพัสดุ/ลบ), และจัดการสต็อกสูญหาย (บันทึก/ลบพร้อมคืนสต็อก)
+
+### สิ่งที่ผู้รับช่วงต่อควรตั้งค่าและต่อยอด
+1. **ก่อนเปิดขายจริง (Config):**
+   - เปลี่ยน `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `JWT_SECRET` ใน `backend/.env` ให้ปลอดภัย
+   - เปลี่ยนรูป QR รับเงินจริงของร้านที่ `frontend/public/pea-promptpay-qr.jpg`
+   - ล้างออเดอร์ทดสอบก่อนเปิดใช้งานจริง (ดูคำสั่ง SQL ใน [readme.txt](readme.txt) หัวข้อที่ 7)
+2. **ฟีเจอร์ที่แนะนำให้ต่อยอดในอนาคต:**
+   - สต็อกแยกตามไซซ์ (ปัจจุบัน `Product.stock_quantity` เป็นสต็อกรวมของสินค้า)
+   - ค่าจัดส่ง / เงื่อนไขส่งฟรี และโค้ดส่วนลดในหน้า Checkout
+   - อัปโหลดรูปสินค้าจากเครื่องโดยตรงในหน้า Admin (ปัจจุบันใส่เป็น URL)
+   - ช่องทางติดต่อร้าน (LINE OA / IG) และหน้านโยบายเปลี่ยนไซซ์/คืนสินค้าใน Footer

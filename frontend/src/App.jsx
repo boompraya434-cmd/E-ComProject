@@ -194,6 +194,54 @@ const IconChevron = ({ open }) => (
   </svg>
 );
 
+const IconTrash = ({ size = 15 }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.8"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <polyline points="3 6 5 6 21 6" />
+    <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+    <path d="M10 11v6" />
+    <path d="M14 11v6" />
+    <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+  </svg>
+);
+
+const IconEye = ({ open = false, size = 16 }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.8"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    {open ? (
+      <>
+        <path d="M17.94 17.94A10.94 10.94 0 0 1 12 20C5 20 1 12 1 12a21.77 21.77 0 0 1 5.06-6.94" />
+        <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a21.8 21.8 0 0 1-2.16 3.19" />
+        <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24" />
+        <line x1="1" y1="1" x2="23" y2="23" />
+      </>
+    ) : (
+      <>
+        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+        <circle cx="12" cy="12" r="3" />
+      </>
+    )}
+  </svg>
+);
+
 function App() {
   // ธีม Light / Dark (จำค่าใน localStorage และอิงตามธีมเครื่องเป็นค่าเริ่มต้น)
   const [theme, setTheme] = useState(() => {
@@ -231,16 +279,19 @@ function App() {
     }
   });
 
-  // Quick View / Product Detail modal
+  // Quick View / Product Detail modal & Campaign Lookbook modal
   const [quickViewProduct, setQuickViewProduct] = useState(null);
   const [quickViewAngle, setQuickViewAngle] = useState(0);
   const [quickViewSize, setQuickViewSize] = useState('');
+  const [isLookbookOpen, setIsLookbookOpen] = useState(false);
+  const [lookbookSizes, setLookbookSizes] = useState({});
 
   // State สำหรับ Admin login
   const [adminToken, setAdminToken] = useState(() => localStorage.getItem('admin_token') || '');
   const [adminUser, setAdminUser] = useState('');
   const [loginUsername, setLoginUsername] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
+  const [showLoginPassword, setShowLoginPassword] = useState(false);
   const [loginError, setLoginError] = useState('');
   const [loginLoading, setLoginLoading] = useState(false);
 
@@ -255,7 +306,11 @@ function App() {
   const [adminSlipLoading, setAdminSlipLoading] = useState(false);
   const [adminSlipError, setAdminSlipError] = useState('');
 
-  // ตัวกรองและค้นหาออเดอร์ (Admin)
+  // ตัวกรองและค้นหาออเดอร์ + สินค้า (Storefront & Admin)
+  const [productSort, setProductSort] = useState('default');
+  const [hideOutOfStock, setHideOutOfStock] = useState(false);
+  const [adminProductSort, setAdminProductSort] = useState('default');
+  const [adminProductStockFilter, setAdminProductStockFilter] = useState('ALL');
   const [orderFilter, setOrderFilter] = useState('ALL');
   const [orderSearch, setOrderSearch] = useState('');
   const [ordersLoading, setOrdersLoading] = useState(false);
@@ -1096,6 +1151,43 @@ function App() {
     }
   };
 
+  const handleDeleteOrder = async (order) => {
+    const restoreNote =
+      order.status === 'PENDING' || order.status === 'PAID'
+        ? '\n(ระบบจะคืนสต็อกสินค้ากลับเข้าคลังให้อัตโนมัติ)'
+        : '';
+    if (!window.confirm(`ต้องการลบคำสั่งซื้อ #${order.id} ของ "${order.customer_name}" ใช่ไหม?${restoreNote}`)) {
+      return;
+    }
+    try {
+      const res = await api.delete(`/orders/${order.id}`);
+      if (selectedOrder && String(selectedOrder.id) === String(order.id)) {
+        closeOrderModal();
+      }
+      await Promise.all([fetchOrders(), fetchData()]);
+      showToast(res.data?.message || `ลบคำสั่งซื้อ #${order.id} แล้ว`);
+    } catch (err) {
+      handleAdminAuthError(err, 'ลบคำสั่งซื้อไม่สำเร็จ');
+    }
+  };
+
+  const handleDeleteInventoryLoss = async (loss) => {
+    if (
+      !window.confirm(
+        `ต้องการลบรายการสินค้าสูญหาย "${loss.product_name}" (${loss.quantity} ชิ้น) ใช่ไหม?\n(ระบบจะคืนสต็อก ${loss.quantity} ชิ้นกลับเข้าคลัง)`
+      )
+    ) {
+      return;
+    }
+    try {
+      const res = await api.delete(`/admin/inventory/losses/${loss.id}`);
+      await Promise.all([fetchData(), fetchInventoryLosses()]);
+      showToast(res.data?.message || 'ลบประวัติสินค้าสูญหายแล้ว');
+    } catch (err) {
+      handleAdminAuthError(err, 'ลบประวัติสินค้าสูญหายไม่สำเร็จ');
+    }
+  };
+
   const openOrderModal = (order) => {
     setSelectedOrder(order);
     setTrackingCarrierInput(order.shipping_carrier || '');
@@ -1326,6 +1418,16 @@ function App() {
         )
         .filter((item) => item.quantity > 0)
     );
+  };
+
+  // ลบสินค้าออกจากถุงช้อปปิ้งทันที (ปุ่มถังขยะใน BAG)
+  const removeFromCart = (cartKey) => {
+    const target = cart.find((item) => item.cartKey === cartKey);
+    setCart((prev) => prev.filter((item) => item.cartKey !== cartKey));
+    playClick();
+    if (target) {
+      showToast(`ลบ "${target.name}" ออกจากถุงช้อปปิ้งแล้ว`);
+    }
   };
 
   const updateCartItemSize = (cartKey, newSize) => {
@@ -1750,12 +1852,65 @@ function App() {
     );
   });
 
-  const filteredProducts = products.filter((p) => {
-    const matchCategory =
-      selectedCategory === 'all' || String(p.category_id) === String(selectedCategory);
-    const matchSearch = p.name.toLowerCase().includes(search.toLowerCase());
-    return matchCategory && matchSearch;
-  });
+  // ฟังก์ชันเรียงลำดับสินค้า ใช้ร่วมกันทั้งหน้าร้านค้าและตารางสินค้าฝั่ง Admin
+  const sortProductsList = (list, sortMode) => {
+    const arr = [...list];
+    switch (sortMode) {
+      case 'price_asc':
+        return arr.sort((a, b) => Number(a.price) - Number(b.price));
+      case 'price_desc':
+        return arr.sort((a, b) => Number(b.price) - Number(a.price));
+      case 'newest':
+        return arr.sort(
+          (a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime()
+        );
+      case 'name_asc':
+        return arr.sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'th'));
+      case 'stock_asc':
+        return arr.sort((a, b) => Number(a.stock_quantity) - Number(b.stock_quantity));
+      default:
+        return arr.sort((a, b) => Number(a.id) - Number(b.id));
+    }
+  };
+
+  const filteredProducts = sortProductsList(
+    products.filter((p) => {
+      const matchCategory =
+        selectedCategory === 'all' || String(p.category_id) === String(selectedCategory);
+      const matchSearch = p.name.toLowerCase().includes(search.toLowerCase());
+      const matchStock = !hideOutOfStock || Number(p.stock_quantity) > 0;
+      return matchCategory && matchSearch && matchStock;
+    }),
+    productSort
+  );
+
+  const adminProductCounts = {
+    ALL: products.length,
+    IN_STOCK: products.filter((p) => Number(p.stock_quantity) > 0).length,
+    LOW_STOCK: products.filter((p) => Number(p.stock_quantity) > 0 && Number(p.stock_quantity) <= 5).length,
+    OUT_OF_STOCK: products.filter((p) => Number(p.stock_quantity) <= 0).length,
+  };
+
+  const adminFilteredProducts = sortProductsList(
+    products.filter((p) => {
+      const qty = Number(p.stock_quantity);
+      if (adminProductStockFilter === 'IN_STOCK') return qty > 0;
+      if (adminProductStockFilter === 'LOW_STOCK') return qty > 0 && qty <= 5;
+      if (adminProductStockFilter === 'OUT_OF_STOCK') return qty <= 0;
+      return true;
+    }),
+    adminProductSort
+  );
+
+  const todayDateStr = new Date().toDateString();
+  const confirmedOrders = orders.filter((o) => o.status === 'PAID' || o.status === 'SHIPPED');
+  const totalRevenue = confirmedOrders.reduce((sum, o) => sum + Number(o.total_price || 0), 0);
+  const todayRevenue = confirmedOrders
+    .filter((o) => o.created_at && new Date(o.created_at).toDateString() === todayDateStr)
+    .reduce((sum, o) => sum + Number(o.total_price || 0), 0);
+  const pendingCodRevenue = orders
+    .filter((o) => o.status === 'PENDING')
+    .reduce((sum, o) => sum + Number(o.total_price || 0), 0);
 
   const toggleWishlist = (product) => {
     const idKey = String(product.id);
@@ -1778,11 +1933,15 @@ function App() {
 
   const wishlistProducts = products.filter((p) => wishlistIds.includes(String(p.id)));
 
+  // แยกสินค้าจาก Campaign 01 Lookbook ออกเป็นรายชิ้น (Shell Jacket, Boxy Hoodie, Cargo Pants)
+  const lookbookItems = [
+    products.find((p) => /technical\s*shell\s*jacket|shell\s*jacket/i.test(p.name || '')),
+    products.find((p) => /boxy\s*washed\s*hoodie|hoodie/i.test(p.name || '')),
+    products.find((p) => /parachute\s*cargo|cargo/i.test(p.name || '')),
+  ].filter((item, idx, arr) => item && arr.findIndex((x) => x.id === item.id) === idx);
+
   const heroProduct =
-    products.find((p) =>
-      getProductImages(p.image_url).some((u) => u.includes('hero-lookbook'))
-    ) ||
-    products.find((p) => /campaign\s*01|layered\s*set/i.test(p.name || '')) ||
+    lookbookItems[0] ||
     products.find((p) => getProductImages(p.image_url).length > 0) ||
     null;
   const unreadNotificationCount = appNotifications.reduce(
@@ -2139,7 +2298,16 @@ function App() {
             <button
               type="button"
               className="hero-feature-frame"
-              onClick={() => (heroProduct ? openQuickView(heroProduct) : scrollToCatalog())}
+              onClick={() => {
+                if (lookbookItems.length > 0) {
+                  playClick();
+                  setIsLookbookOpen(true);
+                } else if (heroProduct) {
+                  openQuickView(heroProduct);
+                } else {
+                  scrollToCatalog();
+                }
+              }}
             >
               <img
                 src="/images/hero-lookbook.jpg"
@@ -2151,9 +2319,19 @@ function App() {
                 <span>VOID® ARCHIVE — CAMPAIGN 01</span>
               </div>
               <div className="hero-feature-caption">
-                <span>{heroProduct ? heroProduct.name : 'FW26 EDITORIAL LOOKBOOK'}</span>
+                <span>
+                  {lookbookItems.length > 0
+                    ? 'CAMPAIGN 01 — SHOP THE LOOK'
+                    : heroProduct
+                      ? heroProduct.name
+                      : 'FW26 EDITORIAL LOOKBOOK'}
+                </span>
                 <span className="hero-caption-price">
-                  {heroProduct ? `฿${Number(heroProduct.price).toLocaleString()} →` : 'EXPLORE →'}
+                  {lookbookItems.length > 0
+                    ? `แยกชิ้น ${lookbookItems.length} รายการ →`
+                    : heroProduct
+                      ? `฿${Number(heroProduct.price).toLocaleString()} →`
+                      : 'EXPLORE →'}
                 </span>
               </div>
             </button>
@@ -2215,6 +2393,32 @@ function App() {
               </div>
 
               <div className="catalog-meta">
+                <button
+                  type="button"
+                  className={`stock-toggle-btn ${hideOutOfStock ? 'active' : ''}`}
+                  onClick={() => {
+                    playClick();
+                    setHideOutOfStock((prev) => !prev);
+                  }}
+                  title={hideOutOfStock ? 'คลิกเพื่อแสดงสินค้าหมดด้วย' : 'คลิกเพื่อซ่อนสินค้าหมด'}
+                >
+                  {hideOutOfStock ? 'เฉพาะพร้อมส่ง ✓' : 'เฉพาะพร้อมส่ง'}
+                </button>
+                <select
+                  className="catalog-sort-select"
+                  aria-label="เรียงลำดับสินค้า"
+                  value={productSort}
+                  onChange={(e) => {
+                    playClick();
+                    setProductSort(e.target.value);
+                  }}
+                >
+                  <option value="default">เรียงตาม: แนะนำ</option>
+                  <option value="newest">มาใหม่ล่าสุด</option>
+                  <option value="price_asc">ราคา: ต่ำ → สูง</option>
+                  <option value="price_desc">ราคา: สูง → ต่ำ</option>
+                  <option value="name_asc">ชื่อสินค้า: A → Z</option>
+                </select>
                 <span>{filteredProducts.length} ITEMS</span>
               </div>
             </div>
@@ -2822,14 +3026,25 @@ function App() {
                   autoComplete="username"
                   required
                 />
-                <input
-                  type="password"
-                  placeholder="รหัสผ่าน (Password)"
-                  value={loginPassword}
-                  onChange={(e) => setLoginPassword(e.target.value)}
-                  autoComplete="current-password"
-                  required
-                />
+                <div className="password-field">
+                  <input
+                    type={showLoginPassword ? 'text' : 'password'}
+                    placeholder="รหัสผ่าน (Password)"
+                    value={loginPassword}
+                    onChange={(e) => setLoginPassword(e.target.value)}
+                    autoComplete="current-password"
+                    required
+                  />
+                  <button
+                    type="button"
+                    className="password-toggle-btn"
+                    onClick={() => setShowLoginPassword((prev) => !prev)}
+                    aria-label={showLoginPassword ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'}
+                    title={showLoginPassword ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'}
+                  >
+                    <IconEye open={showLoginPassword} />
+                  </button>
+                </div>
                 <button type="submit" className="btn-primary full" disabled={loginLoading}>
                   {loginLoading ? 'กำลังตรวจสอบ...' : 'เข้าสู่ระบบ'}
                 </button>
@@ -2879,6 +3094,78 @@ function App() {
                   LOGOUT
                 </button>
               </div>
+            </div>
+
+            {/* สรุปภาพรวมยอดขายและสต็อก (Admin Dashboard Summary) */}
+            <div className="admin-summary-grid">
+              <div className="summary-kpi-card">
+                <div className="kpi-label">ยอดขายยืนยันแล้ว (PAID + SHIPPED)</div>
+                <div className="kpi-value">฿{totalRevenue.toLocaleString()}</div>
+                <div className="kpi-sub">
+                  วันนี้ ฿{todayRevenue.toLocaleString()} · {confirmedOrders.length} ออเดอร์
+                </div>
+              </div>
+
+              <button
+                type="button"
+                className="summary-kpi-card interactive"
+                onClick={() => {
+                  setAdminTab('orders');
+                  setOrderFilter(orderCounts.WAITING_ADMIN > 0 ? 'WAITING_ADMIN' : 'PENDING');
+                }}
+              >
+                <div className="kpi-label">รอตรวจสอบ / รอดำเนินการ</div>
+                <div className="kpi-value">
+                  {orderCounts.WAITING_ADMIN > 0
+                    ? `${orderCounts.WAITING_ADMIN} รอตรวจสลิป`
+                    : `${orderCounts.PENDING} ออเดอร์`}
+                </div>
+                <div className="kpi-sub">
+                  PENDING {orderCounts.PENDING} · มูลค่า ฿{pendingCodRevenue.toLocaleString()}
+                </div>
+              </button>
+
+              <button
+                type="button"
+                className="summary-kpi-card interactive"
+                onClick={() => {
+                  setAdminTab('orders');
+                  setOrderFilter('SHIPPED');
+                }}
+              >
+                <div className="kpi-label">การจัดส่งและสถานะอื่น</div>
+                <div className="kpi-value">จัดส่งแล้ว {orderCounts.SHIPPED}</div>
+                <div className="kpi-sub">
+                  สูญหาย {orderCounts.LOST} · ยกเลิก {orderCounts.CANCELLED}
+                </div>
+              </button>
+
+              <button
+                type="button"
+                className="summary-kpi-card interactive"
+                onClick={() => {
+                  setAdminTab('products');
+                  setAdminProductStockFilter(
+                    adminProductCounts.OUT_OF_STOCK > 0
+                      ? 'OUT_OF_STOCK'
+                      : adminProductCounts.LOW_STOCK > 0
+                        ? 'LOW_STOCK'
+                        : 'ALL'
+                  );
+                }}
+              >
+                <div className="kpi-label">สถานะคลังสินค้า</div>
+                <div className="kpi-value">{products.length} รายการ</div>
+                <div className="kpi-sub">
+                  <span className={adminProductCounts.LOW_STOCK > 0 ? 'kpi-warn' : ''}>
+                    ใกล้หมด {adminProductCounts.LOW_STOCK}
+                  </span>
+                  {' · '}
+                  <span className={adminProductCounts.OUT_OF_STOCK > 0 ? 'kpi-danger' : ''}>
+                    หมดสต็อก {adminProductCounts.OUT_OF_STOCK}
+                  </span>
+                </div>
+              </button>
             </div>
 
             {adminTab === 'products' ? (
@@ -2973,7 +3260,42 @@ function App() {
                 </div>
 
                 <div className="surface-card table-scroll">
-                  <h3 className="card-heading">สินค้าทั้งหมดในระบบ</h3>
+                  <div className="info-box-head" style={{ marginBottom: '12px' }}>
+                    <h3 className="card-heading" style={{ margin: 0 }}>
+                      สินค้าทั้งหมดในระบบ ({adminFilteredProducts.length})
+                    </h3>
+                    <select
+                      className="table-select"
+                      aria-label="เรียงลำดับสินค้าในระบบ"
+                      value={adminProductSort}
+                      onChange={(e) => setAdminProductSort(e.target.value)}
+                    >
+                      <option value="default">เรียงตาม: ค่าเริ่มต้น</option>
+                      <option value="stock_asc">สต็อก: น้อย → มาก</option>
+                      <option value="price_asc">ราคา: ต่ำ → สูง</option>
+                      <option value="price_desc">ราคา: สูง → ต่ำ</option>
+                      <option value="name_asc">ชื่อสินค้า: A → Z</option>
+                    </select>
+                  </div>
+
+                  <div className="filter-pills" style={{ marginBottom: '14px' }}>
+                    {[
+                      { key: 'ALL', label: `ทั้งหมด (${adminProductCounts.ALL})` },
+                      { key: 'IN_STOCK', label: `พร้อมส่ง (${adminProductCounts.IN_STOCK})` },
+                      { key: 'LOW_STOCK', label: `ใกล้หมด ≤5 (${adminProductCounts.LOW_STOCK})` },
+                      { key: 'OUT_OF_STOCK', label: `สินค้าหมด (${adminProductCounts.OUT_OF_STOCK})` },
+                    ].map((tab) => (
+                      <button
+                        key={tab.key}
+                        type="button"
+                        className={`filter-pill ${adminProductStockFilter === tab.key ? 'active' : ''}`}
+                        onClick={() => setAdminProductStockFilter(tab.key)}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
+                  </div>
+
                   <table className="data-table">
                     <thead>
                       <tr>
@@ -2985,41 +3307,62 @@ function App() {
                       </tr>
                     </thead>
                     <tbody>
-                      {products.map((p) => {
-                        const firstImg = getProductImages(p.image_url)[0];
-                        return (
-                          <tr key={p.id}>
-                            <td>
-                              {firstImg ? (
-                                <img src={firstImg} alt={p.name} className="table-thumb" />
-                              ) : (
-                                <div className="table-thumb" />
-                              )}
-                            </td>
-                            <td className="fw-medium">{p.name}</td>
-                            <td>฿{Number(p.price).toLocaleString()}</td>
-                            <td>{p.stock_quantity}</td>
-                            <td>
-                              <div className="table-actions">
-                                <button
-                                  type="button"
-                                  className="btn-inline"
-                                  onClick={() => startEditProduct(p)}
+                      {adminFilteredProducts.length === 0 ? (
+                        <tr>
+                          <td colSpan="5" className="muted-meta" style={{ textAlign: 'center', padding: '24px' }}>
+                            ไม่พบสินค้าในเงื่อนไขที่เลือก
+                          </td>
+                        </tr>
+                      ) : (
+                        adminFilteredProducts.map((p) => {
+                          const firstImg = getProductImages(p.image_url)[0];
+                          const qty = Number(p.stock_quantity);
+                          return (
+                            <tr key={p.id}>
+                              <td>
+                                {firstImg ? (
+                                  <img src={firstImg} alt={p.name} className="table-thumb" />
+                                ) : (
+                                  <div className="table-thumb" />
+                                )}
+                              </td>
+                              <td className="fw-medium">{p.name}</td>
+                              <td>฿{Number(p.price).toLocaleString()}</td>
+                              <td>
+                                <span
+                                  className={
+                                    qty <= 0
+                                      ? 'kpi-danger fw-medium'
+                                      : qty <= 5
+                                        ? 'kpi-warn fw-medium'
+                                        : ''
+                                  }
                                 >
-                                  แก้ไข
-                                </button>
-                                <button
-                                  type="button"
-                                  className="btn-danger-outline"
-                                  onClick={() => handleDeleteProduct(p.id, p.name)}
-                                >
-                                  ลบ
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })}
+                                  {qty}
+                                </span>
+                              </td>
+                              <td>
+                                <div className="table-actions">
+                                  <button
+                                    type="button"
+                                    className="btn-inline"
+                                    onClick={() => startEditProduct(p)}
+                                  >
+                                    แก้ไข
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="btn-danger-outline"
+                                    onClick={() => handleDeleteProduct(p.id, p.name)}
+                                  >
+                                    ลบ
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })
+                      )}
                     </tbody>
                   </table>
                 </div>
@@ -3129,13 +3472,22 @@ function App() {
                               )}
                             </td>
                             <td>
-                              <button
-                                type="button"
-                                className="btn-inline"
-                                onClick={() => openOrderModal(o)}
-                              >
-                                รายละเอียด
-                              </button>
+                              <div className="table-actions">
+                                <button
+                                  type="button"
+                                  className="btn-inline"
+                                  onClick={() => openOrderModal(o)}
+                                >
+                                  รายละเอียด
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn-danger-outline"
+                                  onClick={() => handleDeleteOrder(o)}
+                                >
+                                  ลบ
+                                </button>
+                              </div>
                             </td>
                           </tr>
                         );
@@ -3212,6 +3564,7 @@ function App() {
                           <th>จำนวน</th>
                           <th>เหตุผล</th>
                           <th>ผู้บันทึก</th>
+                          <th></th>
                         </tr>
                       </thead>
                       <tbody>
@@ -3222,6 +3575,15 @@ function App() {
                             <td>{loss.quantity}</td>
                             <td>{loss.reason}</td>
                             <td>{loss.created_by}</td>
+                            <td>
+                              <button
+                                type="button"
+                                className="btn-danger-outline"
+                                onClick={() => handleDeleteInventoryLoss(loss)}
+                              >
+                                ลบ
+                              </button>
+                            </td>
                           </tr>
                         ))}
                       </tbody>
@@ -3297,6 +3659,104 @@ function App() {
             <span>VOID® STREETWEAR</span>
           </div>
         </footer>
+      )}
+
+      {/* Modal: Campaign 01 — Shop the Look (แยกชิ้น) */}
+      {isLookbookOpen && (
+        <div
+          className="modal-overlay"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setIsLookbookOpen(false);
+          }}
+        >
+          <div className="modal-box lookbook-modal" onMouseDown={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <div>
+                <div className="section-kicker" style={{ marginBottom: '2px' }}>
+                  VOID® ARCHIVE — CAMPAIGN 01
+                </div>
+                <h3>SHOP THE LOOK (แยกชิ้นได้อิสระ)</h3>
+              </div>
+              <button
+                type="button"
+                className="icon-action-btn"
+                aria-label="Close"
+                onClick={() => setIsLookbookOpen(false)}
+              >
+                <IconClose />
+              </button>
+            </div>
+
+            <div className="modal-body">
+              <p className="muted-meta" style={{ marginTop: 0, marginBottom: '16px' }}>
+                เลือกซื้อแยกชิ้นและเลือกไซซ์เฉพาะแต่ละรายการได้ตามต้องการ
+              </p>
+
+              <div className="lookbook-list">
+                {lookbookItems.map((item) => {
+                  const thumb = getProductImages(item.image_url)[0];
+                  const sizeOpts = getSizeOptionsForProduct(item);
+                  const chosenSize = lookbookSizes[item.id] || getDefaultSize(item);
+                  const inCartQty = getProductQtyInCart(cart, item.id);
+                  const outOfStock = item.stock_quantity <= 0;
+                  const maxReached = !outOfStock && inCartQty >= item.stock_quantity;
+
+                  return (
+                    <div className="lookbook-row" key={item.id}>
+                      <div className="lookbook-thumb">
+                        {thumb ? (
+                          <img src={thumb} alt={item.name} />
+                        ) : (
+                          <div className="product-no-photo">NO IMAGE</div>
+                        )}
+                      </div>
+                      <div className="lookbook-info">
+                        <div className="lookbook-cat">{getCategoryName(item.category_id)}</div>
+                        <div className="lookbook-name">{item.name}</div>
+                        <div className="lookbook-price">฿{Number(item.price).toLocaleString()}</div>
+                        <div className="lookbook-controls">
+                          <select
+                            className="bag-size-select"
+                            style={{ marginBottom: 0 }}
+                            value={chosenSize}
+                            onChange={(e) =>
+                              setLookbookSizes((prev) => ({ ...prev, [item.id]: e.target.value }))
+                            }
+                            disabled={outOfStock}
+                          >
+                            {sizeOpts.map((sz) => (
+                              <option key={sz} value={sz}>
+                                Size: {sz}
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            type="button"
+                            className="btn-inline"
+                            onClick={() => {
+                              setIsLookbookOpen(false);
+                              openQuickView(item);
+                            }}
+                          >
+                            ดูรายละเอียด
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-primary lookbook-add-btn"
+                            disabled={outOfStock || maxReached}
+                            onClick={() => addToCart(item, chosenSize)}
+                          >
+                            {outOfStock ? 'สินค้าหมด' : maxReached ? 'ครบสต็อกแล้ว' : 'ADD TO BAG'}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Modal รายละเอียดสินค้า (Quick View) */}
@@ -3854,7 +4314,18 @@ function App() {
                           {thumb && <img src={thumb} alt={item.name} />}
                         </div>
                         <div className="bag-item-body">
-                          <div className="bag-item-title">{item.name}</div>
+                          <div className="bag-item-head">
+                            <div className="bag-item-title">{item.name}</div>
+                            <button
+                              type="button"
+                              className="bag-remove-btn"
+                              onClick={() => removeFromCart(item.cartKey)}
+                              aria-label={`ลบ ${item.name} ออกจากถุง`}
+                              title="ลบออกจากถุง"
+                            >
+                              <IconTrash />
+                            </button>
+                          </div>
                           <select
                             className="bag-size-select"
                             value={item.size || getDefaultSize(item)}
