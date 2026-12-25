@@ -287,3 +287,22 @@ npm run dev
    - ค่าจัดส่ง / เงื่อนไขส่งฟรี และโค้ดส่วนลดในหน้า Checkout
    - อัปโหลดรูปสินค้าจากเครื่องโดยตรงในหน้า Admin (ปัจจุบันใส่เป็น URL)
    - ช่องทางติดต่อร้าน (LINE OA / IG) และหน้านโยบายเปลี่ยนไซซ์/คืนสินค้าใน Footer
+
+---
+
+## 📤 8. Export & ส่งต่อผ่าน GitHub (สำหรับผู้ส่ง)
+
+1. **Export ฐานข้อมูลล่าสุดลง `backend/database_backup.sql`** *(รัน while Docker เปิดอยู่, ใช้ `cmd /c` บน Windows เพื่อให้ได้ UTF-8)*:
+   ```powershell
+   cmd /c "docker exec streetwear_postgres pg_dump -U admin -d streetwear_postgres --clean --if-exists > backend\database_backup.sql"
+   ```
+2. **สิ่งที่ตามขึ้น GitHub vs ไม่ตามขึ้น GitHub:**
+   - **ตามขึ้น GitHub:** โค้ด `backend/` + `frontend/`, `docker-compose.yml`, รูปสินค้า/QR ใน `frontend/public/` และ `backend/database_backup.sql`
+   - **ไม่ตามขึ้น GitHub:** `backend/.env` (ติด `.gitignore` เพื่อความปลอดภัย) ให้ส่งให้ผู้รับแยกทางแชทส่วนตัว หรือให้ผู้รับสร้างใหม่ตาม [readme.txt](readme.txt) — ส่วนผู้รับเมื่อ `docker compose up -d` แล้วให้นำเข้า `backend/database_backup.sql` เพื่อกู้คืนข้อมูลครบ 100%
+3. **Push ขึ้น GitHub:**
+   ```powershell
+   git add .
+   git status
+   git commit -m "Update features, docs, and latest database backup"
+   git push
+   ```

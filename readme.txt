@@ -167,3 +167,22 @@
    - ระบบค่าจัดส่ง / โปรโมชันส่งฟรี และโค้ดส่วนลดในหน้า Checkout
    - อัปโหลดรูปสินค้าจากเครื่องโดยตรงในหน้า Admin (ปัจจุบันใช้การวาง URL รูปภาพ)
    - เพิ่มช่องทางติดต่อร้าน (LINE OA / IG) และหน้านโยบายการเปลี่ยนไซซ์/คืนสินค้าใน Footer
+
+10. วิธี Export ข้อมูลและส่งต่อผ่าน GitHub (สำหรับผู้ส่งโปรเจกต์)
+-----------------------------------------------------------------
+1. เปิด Docker Desktop และฐานข้อมูล (`docker compose up -d`) จากนั้น Export ฐานข้อมูลล่าสุด
+   ลงไฟล์ `backend\database_backup.sql` (ใช้ `cmd /c` เพื่อให้ได้ UTF-8 ที่ `psql` อ่านได้ถูกต้อง):
+    cd E:\E-com-For-me
+    cmd /c "docker exec streetwear_postgres pg_dump -U admin -d streetwear_postgres --clean --if-exists > backend\database_backup.sql"
+2. สิ่งที่จะตามขึ้น GitHub: โค้ดทั้งหมด, `docker-compose.yml`, รูปใน `frontend\public\`,
+   และไฟล์ `backend\database_backup.sql` (ข้อมูลในฐานข้อมูลทั้งหมด)
+3. สิ่งที่ "ไม่ตามขึ้น GitHub" (ติด `.gitignore`):
+   - `backend\.env` (รหัสผ่าน DB, บัญชี Admin, `JWT_SECRET`) -> ให้ส่งไฟล์นี้แยกทางแชทส่วนตัว
+     หรือให้ผู้รับสร้างจาก `backend\.env.example` ตามหัวข้อที่ 3 (ขั้นที่ 2)
+   - Docker volume (`postgres_data`) -> ผู้รับจะได้ข้อมูลกลับมาครบ 100% เมื่อรันคำสั่ง Import
+     `backend\database_backup.sql` ตามหัวข้อที่ 3 (ขั้นที่ 3 วิธี A)
+4. ตรวจสอบและ Push ขึ้น GitHub:
+    git add .
+    git status
+    git commit -m "Update features, docs, and latest database backup"
+    git push
