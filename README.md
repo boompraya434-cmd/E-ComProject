@@ -1,24 +1,25 @@
 # 🖤 Black Streetwear E-Commerce Platform
 
-ระบบร้านค้าออนไลน์ขายเสื้อผ้าแนวสตรีทธีมดำ (Black Streetwear) พร้อมระบบตะกร้าสินค้า การเลือกชำระเงิน (COD / สแกน QR Code) และระบบหลังบ้านสำหรับแอดมินจัดการสต็อกและตรวจสอบคำสั่งซื้อ
+ระบบร้านค้าออนไลน์ Black Streetwear (React + Vite) พร้อมตะกร้าสินค้า การชำระเงิน COD/QR และหน้า Admin สำหรับจัดการสินค้า หมวดหมู่ สต็อก และคำสั่งซื้อ
 
 ---
 
 ## 🛠️ Tech Stack & Infrastructure
-* **Frontend:** Next.js (React, Tailwind CSS) — *Port `3000`*
+* **Frontend:** React + Vite — *Port `5173`*
 * **Backend:** Node.js, Express.js — *Port `5000`*
 * **Database & ORM:** PostgreSQL 16 (Docker), Prisma ORM
-* **Authentication & Storage:** JWT (Admin Auth), Multer (Image Upload)
+* **Authentication & Images:** JWT (Admin Auth), URL รูปสินค้า, QR asset ใน `frontend/public`
+* **QR payment:** ลูกค้ายืนยันการชำระเงินในระบบ และ Admin ตรวจสอบยอดก่อนยืนยันคำสั่งซื้อ
 
 ---
 
 ## 🏗️ 1. System Architecture (สถาปัตยกรรมระบบ)
 
-ภาพรวมการเชื่อมต่อระหว่างฝั่งหน้าบ้าน (Client), หลังบ้าน (API Server), ฐานข้อมูล และพื้นที่จัดเก็บรูปภาพ
+ภาพรวมการเชื่อมต่อระหว่างหน้าร้าน, API, ฐานข้อมูล และ URL ของรูปภาพ
 
 ```mermaid
 flowchart LR
-    subgraph Client ["Frontend (Next.js :3000)"]
+    subgraph Client ["Frontend (React + Vite :5173)"]
         UI[Storefront UI]
         Cart[(LocalStorage Cart)]
         AdminUI[Admin Dashboard]
@@ -27,21 +28,21 @@ flowchart LR
     subgraph Server ["Backend (Node.js + Express :5000)"]
         API[REST API Routes]
         Auth[JWT Auth Middleware]
-        Upload[Multer File Handler]
         Logic[Order & Stock Controller]
     end
 
-    subgraph Storage ["Infrastructure (Docker / Local)"]
+    subgraph Storage ["Infrastructure"]
         DB[(PostgreSQL :5432)]
-        Files[/uploads/ Images/]
+        QR[frontend/public/pea-promptpay-qr.jpg]
+        ProductImages[Product image URLs]
     end
 
     UI <--> Cart
     UI -->|HTTP/JSON| API
     AdminUI -->|HTTP + Bearer Token| Auth --> API
     API --> Logic <-->|Prisma ORM| DB
-    API --> Upload --> Files
-    Files -.->|Static Files| UI
+    UI -->|Static QR asset| QR
+    Logic --> ProductImages
 ```
 
 ---
@@ -111,7 +112,7 @@ erDiagram
 ```mermaid
 sequenceDiagram
     autonumber
-    actor Customer as ลูกค้า (Next.js)
+    actor Customer as ลูกค้า (React + Vite)
     participant API as Backend (Node.js)
     participant DB as PostgreSQL
 
@@ -180,7 +181,7 @@ sequenceDiagram
 | Method | Endpoint | คำอธิบาย | Request / Query | Response ตัวอย่าง |
 | :--- | :--- | :--- | :--- | :--- |
 | `GET` | `/api/categories` | ดึงหมวดหมู่สินค้าทั้งหมด | - | `[{"id": 1, "name": "T-Shirts"}]` |
-| `GET` | `/api/products` | ดึงรายการสินค้าทั้งหมด | `?category_id=1` (Optional) | `[{"id": 10, "name": "Black Tee", "price": 590, "stock_quantity": 15, ...}]` |
+| `GET` | `/api/products` | ดึงรายการสินค้าที่เปิดขายอยู่ (`is_active = TRUE`) | `?category_id=1` (Optional) | `[{"id": 10, "name": "Black Tee", "price": 590, "stock_quantity": 15, ...}]` |
 | `GET` | `/api/settings/qr` | ดึงรูปภาพ QR Code ปัจจุบันของร้าน | - | `{"qr_code_url": "/uploads/qr-shop.png"}` |
 | `POST` | `/api/orders` | สร้างคำสั่งซื้อและตัดสต็อก | **JSON Body** *(ดูด้านล่าง)* | `201 Created` พร้อมข้อมูล Order |
 | `GET` | `/api/orders/:id` | ดูรายละเอียดบิลหลังสั่งซื้อ | `id` ของ Order | ข้อมูล Order + รายการสินค้าในบิล |
@@ -205,36 +206,38 @@ sequenceDiagram
 | Method | Endpoint | คำอธิบาย | รูปแบบข้อมูลที่ส่ง |
 | :--- | :--- | :--- | :--- |
 | `POST` | `/api/admin/login` | เข้าสู่ระบบแอดมิน | JSON: `{ "username", "password" }` |
-| `POST` | `/api/admin/products` | เพิ่มสินค้าใหม่ | `multipart/form-data` (แนบไฟล์ `image`) |
-| `PATCH` | `/api/admin/products/:id` | แก้ไขข้อมูล / อัปเดตจำนวนสต็อก | JSON หรือ `multipart/form-data` |
-| `DELETE` | `/api/admin/products/:id` | ลบสินค้าออกจากระบบ | - |
-| `PUT` | `/api/admin/settings/qr` | อัปโหลด/เปลี่ยนรูป QR Code ร้าน | `multipart/form-data` (แนบไฟล์ `qr_image`) |
-| `GET` | `/api/admin/orders` | ดูคำสั่งซื้อทั้งหมดของลูกค้า | `?status=pending` (Optional) |
-| `PATCH` | `/api/admin/orders/:id/status` | อัปเดตสถานะการจัดส่ง/ชำระเงิน | JSON: `{ "status": "shipped" }` |
+| `POST` | `/api/categories` | เพิ่มหมวดหมู่ (Admin) | JSON: `{ "name": "Shoes" }` |
+| `POST` | `/api/products` | เพิ่มสินค้า (Admin) | JSON พร้อม `image_url` |
+| `PUT` | `/api/products/:id` | แก้ไขสินค้า/สต็อก (Admin) | JSON พร้อม `image_url` |
+| `DELETE` | `/api/products/:id` | ลบสินค้าออกจากระบบ (Admin) | - |
+| `POST` | `/api/orders` | สร้างออเดอร์และตัดสต็อก | JSON |
+| `POST` | `/api/orders/:id/confirm-payment` | ลูกค้ายืนยันชำระ QR โดยไม่ส่งสลิป | JSON พร้อม payment token |
+| `GET` | `/api/orders` | ดูคำสั่งซื้อทั้งหมด (Admin) | Bearer token |
+| `PUT` | `/api/orders/:id` | อัปเดตสถานะ/บันทึกพัสดุสูญหาย | JSON พร้อมเหตุผลเมื่อยกเลิกหรือ LOST |
+| `DELETE` | `/api/orders/:id` | ลบคำสั่งซื้อ (คืนสต็อกอัตโนมัติถ้าสถานะเป็น `PENDING` หรือ `PAID`) | Bearer token |
+| `GET` / `POST` | `/api/admin/inventory/losses` | ดูประวัติ/บันทึกของหายและปรับสต็อก (Admin) | POST JSON: product, quantity, reason |
+| `DELETE` | `/api/admin/inventory/losses/:id` | ลบประวัติสินค้าสูญหาย (คืนสต็อกกลับเข้าคลัง) | Bearer token |
+
+การชำระเงิน QR ไม่รับหรือจัดเก็บสลิป ลูกค้าต้องกดยืนยันภายใน 240 วินาที
+และ Admin ตรวจสอบยอดจากช่องทางรับชำระก่อนเปลี่ยนเป็น `PAID` ภายใน 35 วัน
+ระบบจะยกเลิกและคืนสต็อกเมื่อหมดเวลา พร้อมเก็บเหตุผลการยกเลิกไว้ให้ลูกค้าและ
+Admin ตรวจสอบได้ การแจ้งเตือนแสดงใน Toast และศูนย์แจ้งเตือนภายในเว็บไซต์
+หน้า Admin ตรวจออเดอร์ใหม่ทุก 30 วินาทีขณะเปิดหน้า และบันทึกรายการที่เคยเห็น
+ไว้ในเบราว์เซอร์เดียวกัน
 
 ---
 
 ## 📁 5. Project Structure (โครงสร้างโฟลเดอร์)
 
 ```text
-streetwear-project/
-├── docker-compose.yml          # ไฟล์รัน PostgreSQL Container
-├── README.md                   # เอกสาร System Design (ไฟล์นี้)
-├── backend/                    # Node.js + Express Server
-│   ├── prisma/
-│   │   └── schema.prisma       # Database Schema
-│   ├── uploads/                # โฟลเดอร์เก็บรูปสินค้า & QR Code
-│   └── src/
-│       ├── config/             # ตั้งค่า Prisma Client
-│       ├── middlewares/        # ตรวจสอบ JWT Token & Multer Upload
-│       ├── controllers/        # Business Logic (คำนวณยอด, ตัดสต็อก)
-│       ├── routes/             # เส้นทาง API Endpoints
-│       └── server.js           # Entry Point
-└── frontend/                   # Next.js Application
-    └── src/
-        ├── app/                # หน้าเว็บ (/, /cart, /checkout/[id], /admin)
-        ├── components/         # UI Components (Navbar, ProductCard, CartDrawer)
-        └── context/            # จัดการ State ตะกร้าสินค้า (CartContext)
+E-ComProject/
+├── backend/
+│   ├── src/index.ts                    # Express API และ logic สต็อก/ออเดอร์
+│   ├── src/prisma/contract.prisma      # Prisma database contract
+│   └── uploads/slips/                  # ไฟล์สลิปเก่าถ้ามี; ระบบใหม่ไม่เพิ่มไฟล์
+└── frontend/
+    ├── public/pea-promptpay-qr.jpg     # QR asset ที่เรียกผ่าน URL
+    └── src/App.jsx                     # Storefront และ Admin UI
 ```
 
 ---
@@ -250,14 +253,56 @@ docker compose up -d
 ```bash
 cd backend
 npm install
-# สร้างไฟล์ .env และใส่ DATABASE_URL="postgresql://admin:password123@localhost:5432/streetwear_shop?schema=public"
-npx prisma migrate dev --name init
+# คัดลอก .env.example เป็น .env และใส่ค่า DATABASE_URL="postgresql://admin:password123@localhost:5433/streetwear_postgres"
+# รวมถึง ADMIN_USERNAME, ADMIN_PASSWORD และ JWT_SECRET
 npm run dev
 ```
 
-### ขั้นตอนที่ 3: รัน Frontend (Next.js)
+*(หมายเหตุ: ดูคู่มือแบบละเอียดทีละขั้นตอนและการนำเข้าข้อมูลเริ่มต้น `backend/database_backup.sql` ได้ใน [readme.txt](readme.txt))*
+
+### ขั้นตอนที่ 3: รัน Frontend (React + Vite)
 ```bash
 cd frontend
 npm install
 npm run dev
 ```
+เปิด URL ที่ Vite แสดง (ปกติ `http://localhost:5173` และหน้า Admin ที่ `http://localhost:5173/admin`)
+
+---
+
+## 📋 7. Handover Checklist (สำหรับผู้รับช่วงต่อโปรเจกต์)
+
+### สิ่งที่ทำเสร็จแล้วและพร้อมใช้งาน
+- **หน้าร้านค้า:** แยก Campaign 01 Full Set เป็นรายชิ้น (`Shop the Look`), ค้นหา, กรองหมวดหมู่, เรียงลำดับราคา/ชื่อ/มาใหม่, ปุ่มซ่อน/แสดงสินค้าหมด, Wishlist, Quick View, ตารางไซซ์, ปุ่มถังขยะลบสินค้าใน BAG, Dark/Light Mode และเสียง SFX
+- **การชำระเงิน & ติดตามออเดอร์:** PromptPay QR (จับเวลา 240 วินาที + หมดเวลาคืนสต็อกอัตโนมัติ), COD, และดึงออเดอร์ข้ามเครื่องด้วย Order ID + เบอร์โทร
+- **หน้า Admin:** ปุ่มโชว์/ซ่อนรหัสผ่านตอน Login, **Dashboard Summary** (ยอดขายรวม/วันนี้, รอตรวจสลิป, จัดส่ง/สูญหาย, แจ้งเตือนสต็อกใกล้หมด/หมด), จัดการสินค้า (เรียงลำดับ + กรองสถานะสต็อก), จัดการออเดอร์ (อัปเดตสถานะ/เลขพัสดุ/ลบ), และจัดการสต็อกสูญหาย (บันทึก/ลบพร้อมคืนสต็อก)
+
+### สิ่งที่ผู้รับช่วงต่อควรตั้งค่าและต่อยอด
+1. **ก่อนเปิดขายจริง (Config):**
+   - เปลี่ยน `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `JWT_SECRET` ใน `backend/.env` ให้ปลอดภัย
+   - เปลี่ยนรูป QR รับเงินจริงของร้านที่ `frontend/public/pea-promptpay-qr.jpg`
+   - ล้างออเดอร์ทดสอบก่อนเปิดใช้งานจริง (ดูคำสั่ง SQL ใน [readme.txt](readme.txt) หัวข้อที่ 7)
+2. **ฟีเจอร์ที่แนะนำให้ต่อยอดในอนาคต:**
+   - สต็อกแยกตามไซซ์ (ปัจจุบัน `Product.stock_quantity` เป็นสต็อกรวมของสินค้า)
+   - ค่าจัดส่ง / เงื่อนไขส่งฟรี และโค้ดส่วนลดในหน้า Checkout
+   - อัปโหลดรูปสินค้าจากเครื่องโดยตรงในหน้า Admin (ปัจจุบันใส่เป็น URL)
+   - ช่องทางติดต่อร้าน (LINE OA / IG) และหน้านโยบายเปลี่ยนไซซ์/คืนสินค้าใน Footer
+
+---
+
+## 📤 8. Export & ส่งต่อผ่าน GitHub (สำหรับผู้ส่ง)
+
+1. **Export ฐานข้อมูลล่าสุดลง `backend/database_backup.sql`** *(รัน while Docker เปิดอยู่, ใช้ `cmd /c` บน Windows เพื่อให้ได้ UTF-8)*:
+   ```powershell
+   cmd /c "docker exec streetwear_postgres pg_dump -U admin -d streetwear_postgres --clean --if-exists > backend\database_backup.sql"
+   ```
+2. **สิ่งที่ตามขึ้น GitHub vs ไม่ตามขึ้น GitHub:**
+   - **ตามขึ้น GitHub:** โค้ด `backend/` + `frontend/`, `docker-compose.yml`, รูปสินค้า/QR ใน `frontend/public/` และ `backend/database_backup.sql`
+   - **ไม่ตามขึ้น GitHub:** `backend/.env` (ติด `.gitignore` เพื่อความปลอดภัย) ให้ส่งให้ผู้รับแยกทางแชทส่วนตัว หรือให้ผู้รับสร้างใหม่ตาม [readme.txt](readme.txt) — ส่วนผู้รับเมื่อ `docker compose up -d` แล้วให้นำเข้า `backend/database_backup.sql` เพื่อกู้คืนข้อมูลครบ 100%
+3. **Push ขึ้น GitHub:**
+   ```powershell
+   git add .
+   git status
+   git commit -m "Update features, docs, and latest database backup"
+   git push
+   ```

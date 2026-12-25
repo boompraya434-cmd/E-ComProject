@@ -1,0 +1,747 @@
+--
+-- PostgreSQL database dump
+--
+
+\restrict bWfSdxynuxPX9W3ovepNUUU90NCxV4HDOR6j3Un5j6EyS4fA8eJOI4NN7MoklUS
+
+-- Dumped from database version 16.16
+-- Dumped by pg_dump version 16.16
+
+SET statement_timeout = 0;
+SET lock_timeout = 0;
+SET idle_in_transaction_session_timeout = 0;
+SET client_encoding = 'UTF8';
+SET standard_conforming_strings = on;
+SELECT pg_catalog.set_config('search_path', '', false);
+SET check_function_bodies = false;
+SET xmloption = content;
+SET client_min_messages = warning;
+SET row_security = off;
+
+ALTER TABLE IF EXISTS ONLY public."Product" DROP CONSTRAINT IF EXISTS "Product_category_id_fkey";
+ALTER TABLE IF EXISTS ONLY public."OrderItem" DROP CONSTRAINT IF EXISTS "OrderItem_product_id_fkey";
+ALTER TABLE IF EXISTS ONLY public."OrderItem" DROP CONSTRAINT IF EXISTS "OrderItem_order_id_fkey";
+DROP INDEX IF EXISTS public."Product_category_id_idx_da7213d4";
+DROP INDEX IF EXISTS public."OrderItem_product_id_idx_22a2b7d2";
+DROP INDEX IF EXISTS public."OrderItem_order_id_idx_39ad19ad";
+DROP INDEX IF EXISTS public."InventoryLoss_created_at_idx";
+ALTER TABLE IF EXISTS ONLY public."ShopSetting" DROP CONSTRAINT IF EXISTS "ShopSetting_pkey";
+ALTER TABLE IF EXISTS ONLY public."Product" DROP CONSTRAINT IF EXISTS "Product_pkey";
+ALTER TABLE IF EXISTS ONLY public."Order" DROP CONSTRAINT IF EXISTS "Order_pkey";
+ALTER TABLE IF EXISTS ONLY public."OrderItem" DROP CONSTRAINT IF EXISTS "OrderItem_pkey";
+ALTER TABLE IF EXISTS ONLY public."InventoryLoss" DROP CONSTRAINT IF EXISTS "InventoryLoss_pkey";
+ALTER TABLE IF EXISTS ONLY public."Category" DROP CONSTRAINT IF EXISTS "Category_pkey";
+ALTER TABLE IF EXISTS ONLY public."Category" DROP CONSTRAINT IF EXISTS "Category_name_key";
+ALTER TABLE IF EXISTS ONLY prisma.signatures DROP CONSTRAINT IF EXISTS signatures_pkey;
+ALTER TABLE IF EXISTS ONLY prisma.ledger DROP CONSTRAINT IF EXISTS ledger_pkey;
+ALTER TABLE IF EXISTS ONLY prisma.contract DROP CONSTRAINT IF EXISTS contract_pkey;
+ALTER TABLE IF EXISTS ONLY prisma.config DROP CONSTRAINT IF EXISTS config_pkey;
+ALTER TABLE IF EXISTS public."ShopSetting" ALTER COLUMN id DROP DEFAULT;
+ALTER TABLE IF EXISTS public."Product" ALTER COLUMN id DROP DEFAULT;
+ALTER TABLE IF EXISTS public."OrderItem" ALTER COLUMN id DROP DEFAULT;
+ALTER TABLE IF EXISTS public."Order" ALTER COLUMN id DROP DEFAULT;
+ALTER TABLE IF EXISTS public."InventoryLoss" ALTER COLUMN id DROP DEFAULT;
+ALTER TABLE IF EXISTS public."Category" ALTER COLUMN id DROP DEFAULT;
+ALTER TABLE IF EXISTS prisma.ledger ALTER COLUMN id DROP DEFAULT;
+DROP SEQUENCE IF EXISTS public."ShopSetting_id_seq";
+DROP TABLE IF EXISTS public."ShopSetting";
+DROP SEQUENCE IF EXISTS public."Product_id_seq";
+DROP TABLE IF EXISTS public."Product";
+DROP SEQUENCE IF EXISTS public."Order_id_seq";
+DROP SEQUENCE IF EXISTS public."OrderItem_id_seq";
+DROP TABLE IF EXISTS public."OrderItem";
+DROP TABLE IF EXISTS public."Order";
+DROP SEQUENCE IF EXISTS public."InventoryLoss_id_seq";
+DROP TABLE IF EXISTS public."InventoryLoss";
+DROP SEQUENCE IF EXISTS public."Category_id_seq";
+DROP TABLE IF EXISTS public."Category";
+DROP TABLE IF EXISTS prisma.signatures;
+DROP SEQUENCE IF EXISTS prisma.ledger_id_seq;
+DROP TABLE IF EXISTS prisma.ledger;
+DROP TABLE IF EXISTS prisma.contract;
+DROP TABLE IF EXISTS prisma.config;
+DROP SCHEMA IF EXISTS prisma;
+--
+-- Name: prisma; Type: SCHEMA; Schema: -; Owner: admin
+--
+
+CREATE SCHEMA prisma;
+
+
+ALTER SCHEMA prisma OWNER TO admin;
+
+SET default_tablespace = '';
+
+SET default_table_access_method = heap;
+
+--
+-- Name: config; Type: TABLE; Schema: prisma; Owner: admin
+--
+
+CREATE TABLE prisma.config (
+    id boolean DEFAULT true NOT NULL,
+    policies jsonb DEFAULT '{}'::jsonb NOT NULL,
+    CONSTRAINT config_single_row CHECK (id)
+);
+
+
+ALTER TABLE prisma.config OWNER TO admin;
+
+--
+-- Name: contract; Type: TABLE; Schema: prisma; Owner: admin
+--
+
+CREATE TABLE prisma.contract (
+    core_hash text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    contract_json jsonb NOT NULL
+);
+
+
+ALTER TABLE prisma.contract OWNER TO admin;
+
+--
+-- Name: ledger; Type: TABLE; Schema: prisma; Owner: admin
+--
+
+CREATE TABLE prisma.ledger (
+    id bigint NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    space text NOT NULL,
+    migration_name text NOT NULL,
+    migration_hash text NOT NULL,
+    origin_core_hash text,
+    origin_profile_hash text,
+    destination_core_hash text NOT NULL,
+    destination_profile_hash text,
+    operations jsonb NOT NULL
+);
+
+
+ALTER TABLE prisma.ledger OWNER TO admin;
+
+--
+-- Name: ledger_id_seq; Type: SEQUENCE; Schema: prisma; Owner: admin
+--
+
+CREATE SEQUENCE prisma.ledger_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+ALTER SEQUENCE prisma.ledger_id_seq OWNER TO admin;
+
+--
+-- Name: ledger_id_seq; Type: SEQUENCE OWNED BY; Schema: prisma; Owner: admin
+--
+
+ALTER SEQUENCE prisma.ledger_id_seq OWNED BY prisma.ledger.id;
+
+
+--
+-- Name: signatures; Type: TABLE; Schema: prisma; Owner: admin
+--
+
+CREATE TABLE prisma.signatures (
+    space text NOT NULL,
+    core_hash text NOT NULL,
+    profile_hash text NOT NULL,
+    invariants text[] DEFAULT '{}'::text[] NOT NULL,
+    signed_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+ALTER TABLE prisma.signatures OWNER TO admin;
+
+--
+-- Name: Category; Type: TABLE; Schema: public; Owner: admin
+--
+
+CREATE TABLE public."Category" (
+    id integer NOT NULL,
+    name text NOT NULL
+);
+
+
+ALTER TABLE public."Category" OWNER TO admin;
+
+--
+-- Name: Category_id_seq; Type: SEQUENCE; Schema: public; Owner: admin
+--
+
+CREATE SEQUENCE public."Category_id_seq"
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+ALTER SEQUENCE public."Category_id_seq" OWNER TO admin;
+
+--
+-- Name: Category_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: admin
+--
+
+ALTER SEQUENCE public."Category_id_seq" OWNED BY public."Category".id;
+
+
+--
+-- Name: InventoryLoss; Type: TABLE; Schema: public; Owner: admin
+--
+
+CREATE TABLE public."InventoryLoss" (
+    id integer NOT NULL,
+    product_id integer NOT NULL,
+    product_name text NOT NULL,
+    quantity integer NOT NULL,
+    reason text NOT NULL,
+    created_by text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT "InventoryLoss_quantity_check" CHECK ((quantity > 0))
+);
+
+
+ALTER TABLE public."InventoryLoss" OWNER TO admin;
+
+--
+-- Name: InventoryLoss_id_seq; Type: SEQUENCE; Schema: public; Owner: admin
+--
+
+CREATE SEQUENCE public."InventoryLoss_id_seq"
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+ALTER SEQUENCE public."InventoryLoss_id_seq" OWNER TO admin;
+
+--
+-- Name: InventoryLoss_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: admin
+--
+
+ALTER SEQUENCE public."InventoryLoss_id_seq" OWNED BY public."InventoryLoss".id;
+
+
+--
+-- Name: Order; Type: TABLE; Schema: public; Owner: admin
+--
+
+CREATE TABLE public."Order" (
+    created_at timestamp(3) with time zone DEFAULT now() NOT NULL,
+    customer_name text NOT NULL,
+    customer_phone text NOT NULL,
+    id integer NOT NULL,
+    payment_method text NOT NULL,
+    shipping_address text NOT NULL,
+    status text DEFAULT 'pending'::text NOT NULL,
+    total_price numeric(10,2) NOT NULL,
+    slip_url text,
+    slip_uploaded_at timestamp with time zone,
+    payment_token text,
+    shipping_carrier text,
+    tracking_number text,
+    shipped_at timestamp with time zone,
+    payment_expires_at timestamp with time zone,
+    customer_confirmed_at timestamp with time zone,
+    cancel_reason text,
+    loss_reason text
+);
+
+
+ALTER TABLE public."Order" OWNER TO admin;
+
+--
+-- Name: OrderItem; Type: TABLE; Schema: public; Owner: admin
+--
+
+CREATE TABLE public."OrderItem" (
+    discount numeric(10,2) DEFAULT 0.00::numeric(10,2) NOT NULL,
+    id integer NOT NULL,
+    order_id integer NOT NULL,
+    price numeric(10,2) NOT NULL,
+    product_id integer NOT NULL,
+    product_name text NOT NULL,
+    quantity integer NOT NULL,
+    total numeric(10,2) NOT NULL,
+    size character varying(10) DEFAULT NULL::character varying
+);
+
+
+ALTER TABLE public."OrderItem" OWNER TO admin;
+
+--
+-- Name: OrderItem_id_seq; Type: SEQUENCE; Schema: public; Owner: admin
+--
+
+CREATE SEQUENCE public."OrderItem_id_seq"
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+ALTER SEQUENCE public."OrderItem_id_seq" OWNER TO admin;
+
+--
+-- Name: OrderItem_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: admin
+--
+
+ALTER SEQUENCE public."OrderItem_id_seq" OWNED BY public."OrderItem".id;
+
+
+--
+-- Name: Order_id_seq; Type: SEQUENCE; Schema: public; Owner: admin
+--
+
+CREATE SEQUENCE public."Order_id_seq"
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+ALTER SEQUENCE public."Order_id_seq" OWNER TO admin;
+
+--
+-- Name: Order_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: admin
+--
+
+ALTER SEQUENCE public."Order_id_seq" OWNED BY public."Order".id;
+
+
+--
+-- Name: Product; Type: TABLE; Schema: public; Owner: admin
+--
+
+CREATE TABLE public."Product" (
+    category_id integer NOT NULL,
+    created_at timestamp(3) with time zone DEFAULT now() NOT NULL,
+    description text,
+    id integer NOT NULL,
+    image_url text,
+    name text NOT NULL,
+    price numeric(10,2) NOT NULL,
+    stock_quantity integer DEFAULT 0 NOT NULL,
+    is_active boolean DEFAULT true NOT NULL
+);
+
+
+ALTER TABLE public."Product" OWNER TO admin;
+
+--
+-- Name: Product_id_seq; Type: SEQUENCE; Schema: public; Owner: admin
+--
+
+CREATE SEQUENCE public."Product_id_seq"
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+ALTER SEQUENCE public."Product_id_seq" OWNER TO admin;
+
+--
+-- Name: Product_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: admin
+--
+
+ALTER SEQUENCE public."Product_id_seq" OWNED BY public."Product".id;
+
+
+--
+-- Name: ShopSetting; Type: TABLE; Schema: public; Owner: admin
+--
+
+CREATE TABLE public."ShopSetting" (
+    id integer NOT NULL,
+    qr_code_url text NOT NULL,
+    updated_at timestamp(3) with time zone NOT NULL
+);
+
+
+ALTER TABLE public."ShopSetting" OWNER TO admin;
+
+--
+-- Name: ShopSetting_id_seq; Type: SEQUENCE; Schema: public; Owner: admin
+--
+
+CREATE SEQUENCE public."ShopSetting_id_seq"
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+ALTER SEQUENCE public."ShopSetting_id_seq" OWNER TO admin;
+
+--
+-- Name: ShopSetting_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: admin
+--
+
+ALTER SEQUENCE public."ShopSetting_id_seq" OWNED BY public."ShopSetting".id;
+
+
+--
+-- Name: ledger id; Type: DEFAULT; Schema: prisma; Owner: admin
+--
+
+ALTER TABLE ONLY prisma.ledger ALTER COLUMN id SET DEFAULT nextval('prisma.ledger_id_seq'::regclass);
+
+
+--
+-- Name: Category id; Type: DEFAULT; Schema: public; Owner: admin
+--
+
+ALTER TABLE ONLY public."Category" ALTER COLUMN id SET DEFAULT nextval('public."Category_id_seq"'::regclass);
+
+
+--
+-- Name: InventoryLoss id; Type: DEFAULT; Schema: public; Owner: admin
+--
+
+ALTER TABLE ONLY public."InventoryLoss" ALTER COLUMN id SET DEFAULT nextval('public."InventoryLoss_id_seq"'::regclass);
+
+
+--
+-- Name: Order id; Type: DEFAULT; Schema: public; Owner: admin
+--
+
+ALTER TABLE ONLY public."Order" ALTER COLUMN id SET DEFAULT nextval('public."Order_id_seq"'::regclass);
+
+
+--
+-- Name: OrderItem id; Type: DEFAULT; Schema: public; Owner: admin
+--
+
+ALTER TABLE ONLY public."OrderItem" ALTER COLUMN id SET DEFAULT nextval('public."OrderItem_id_seq"'::regclass);
+
+
+--
+-- Name: Product id; Type: DEFAULT; Schema: public; Owner: admin
+--
+
+ALTER TABLE ONLY public."Product" ALTER COLUMN id SET DEFAULT nextval('public."Product_id_seq"'::regclass);
+
+
+--
+-- Name: ShopSetting id; Type: DEFAULT; Schema: public; Owner: admin
+--
+
+ALTER TABLE ONLY public."ShopSetting" ALTER COLUMN id SET DEFAULT nextval('public."ShopSetting_id_seq"'::regclass);
+
+
+--
+-- Data for Name: config; Type: TABLE DATA; Schema: prisma; Owner: admin
+--
+
+COPY prisma.config (id, policies) FROM stdin;
+\.
+
+
+--
+-- Data for Name: contract; Type: TABLE DATA; Schema: prisma; Owner: admin
+--
+
+COPY prisma.contract (core_hash, created_at, contract_json) FROM stdin;
+110829a1c18b4825755fde8532a88fdded9a518611c99c123340247ccecbe5bb	2026-12-17 15:48:40.271137+00	{"meta": {}, "roots": {"Order": {"model": "Order", "namespace": "public"}, "Product": {"model": "Product", "namespace": "public"}, "Category": {"model": "Category", "namespace": "public"}, "OrderItem": {"model": "OrderItem", "namespace": "public"}, "ShopSetting": {"model": "ShopSetting", "namespace": "public"}}, "domain": {"namespaces": {"public": {"models": {"Order": {"fields": {"id": {"many": false, "type": {"kind": "scalar", "codecId": "pg/int4@1"}, "nullable": false}, "status": {"many": false, "type": {"kind": "scalar", "codecId": "pg/text@1"}, "nullable": false}, "created_at": {"many": false, "type": {"kind": "scalar", "codecId": "pg/timestamptz-date@1", "typeParams": {"precision": 3}}, "nullable": false}, "total_price": {"many": false, "type": {"kind": "scalar", "codecId": "pg/numeric@1", "typeParams": {"scale": 2, "precision": 10}}, "nullable": false}, "customer_name": {"many": false, "type": {"kind": "scalar", "codecId": "pg/text@1"}, "nullable": false}, "customer_phone": {"many": false, "type": {"kind": "scalar", "codecId": "pg/text@1"}, "nullable": false}, "payment_method": {"many": false, "type": {"kind": "scalar", "codecId": "pg/text@1"}, "nullable": false}, "shipping_address": {"many": false, "type": {"kind": "scalar", "codecId": "pg/text@1"}, "nullable": false}}, "storage": {"table": "Order", "fields": {"id": {"column": "id"}, "status": {"column": "status"}, "created_at": {"column": "created_at"}, "total_price": {"column": "total_price"}, "customer_name": {"column": "customer_name"}, "customer_phone": {"column": "customer_phone"}, "payment_method": {"column": "payment_method"}, "shipping_address": {"column": "shipping_address"}}, "namespaceId": "public"}, "relations": {"items": {"on": {"localFields": ["id"], "targetFields": ["order_id"]}, "to": {"model": "OrderItem", "namespace": "public"}, "cardinality": "1:N"}}}, "Product": {"fields": {"id": {"many": false, "type": {"kind": "scalar", "codecId": "pg/int4@1"}, "nullable": false}, "name": {"many": false, "type": {"kind": "scalar", "codecId": "pg/text@1"}, "nullable": false}, "price": {"many": false, "type": {"kind": "scalar", "codecId": "pg/numeric@1", "typeParams": {"scale": 2, "precision": 10}}, "nullable": false}, "image_url": {"many": false, "type": {"kind": "scalar", "codecId": "pg/text@1"}, "nullable": true}, "created_at": {"many": false, "type": {"kind": "scalar", "codecId": "pg/timestamptz-date@1", "typeParams": {"precision": 3}}, "nullable": false}, "category_id": {"many": false, "type": {"kind": "scalar", "codecId": "pg/int4@1"}, "nullable": false}, "description": {"many": false, "type": {"kind": "scalar", "codecId": "pg/text@1"}, "nullable": true}, "stock_quantity": {"many": false, "type": {"kind": "scalar", "codecId": "pg/int4@1"}, "nullable": false}}, "storage": {"table": "Product", "fields": {"id": {"column": "id"}, "name": {"column": "name"}, "price": {"column": "price"}, "image_url": {"column": "image_url"}, "created_at": {"column": "created_at"}, "category_id": {"column": "category_id"}, "description": {"column": "description"}, "stock_quantity": {"column": "stock_quantity"}}, "namespaceId": "public"}, "relations": {"category": {"on": {"localFields": ["category_id"], "targetFields": ["id"]}, "to": {"model": "Category", "namespace": "public"}, "nullable": false, "cardinality": "N:1"}, "order_items": {"on": {"localFields": ["id"], "targetFields": ["product_id"]}, "to": {"model": "OrderItem", "namespace": "public"}, "cardinality": "1:N"}}}, "Category": {"fields": {"id": {"many": false, "type": {"kind": "scalar", "codecId": "pg/int4@1"}, "nullable": false}, "name": {"many": false, "type": {"kind": "scalar", "codecId": "pg/text@1"}, "nullable": false}}, "storage": {"table": "Category", "fields": {"id": {"column": "id"}, "name": {"column": "name"}}, "namespaceId": "public"}, "relations": {"products": {"on": {"localFields": ["id"], "targetFields": ["category_id"]}, "to": {"model": "Product", "namespace": "public"}, "cardinality": "1:N"}}}, "OrderItem": {"fields": {"id": {"many": false, "type": {"kind": "scalar", "codecId": "pg/int4@1"}, "nullable": false}, "price": {"many": false, "type": {"kind": "scalar", "codecId": "pg/numeric@1", "typeParams": {"scale": 2, "precision": 10}}, "nullable": false}, "total": {"many": false, "type": {"kind": "scalar", "codecId": "pg/numeric@1", "typeParams": {"scale": 2, "precision": 10}}, "nullable": false}, "discount": {"many": false, "type": {"kind": "scalar", "codecId": "pg/numeric@1", "typeParams": {"scale": 2, "precision": 10}}, "nullable": false}, "order_id": {"many": false, "type": {"kind": "scalar", "codecId": "pg/int4@1"}, "nullable": false}, "quantity": {"many": false, "type": {"kind": "scalar", "codecId": "pg/int4@1"}, "nullable": false}, "product_id": {"many": false, "type": {"kind": "scalar", "codecId": "pg/int4@1"}, "nullable": false}, "product_name": {"many": false, "type": {"kind": "scalar", "codecId": "pg/text@1"}, "nullable": false}}, "storage": {"table": "OrderItem", "fields": {"id": {"column": "id"}, "price": {"column": "price"}, "total": {"column": "total"}, "discount": {"column": "discount"}, "order_id": {"column": "order_id"}, "quantity": {"column": "quantity"}, "product_id": {"column": "product_id"}, "product_name": {"column": "product_name"}}, "namespaceId": "public"}, "relations": {"order": {"on": {"localFields": ["order_id"], "targetFields": ["id"]}, "to": {"model": "Order", "namespace": "public"}, "nullable": false, "cardinality": "N:1"}, "product": {"on": {"localFields": ["product_id"], "targetFields": ["id"]}, "to": {"model": "Product", "namespace": "public"}, "nullable": false, "cardinality": "N:1"}}}, "ShopSetting": {"fields": {"id": {"many": false, "type": {"kind": "scalar", "codecId": "pg/int4@1"}, "nullable": false}, "updated_at": {"many": false, "type": {"kind": "scalar", "codecId": "pg/timestamptz-date@1", "typeParams": {"precision": 3}}, "nullable": false}, "qr_code_url": {"many": false, "type": {"kind": "scalar", "codecId": "pg/text@1"}, "nullable": false}}, "storage": {"table": "ShopSetting", "fields": {"id": {"column": "id"}, "updated_at": {"column": "updated_at"}, "qr_code_url": {"column": "qr_code_url"}}, "namespaceId": "public"}, "relations": {}}}}}}, "target": "postgres", "storage": {"namespaces": {"public": {"id": "public", "entries": {"table": {"Order": {"columns": {"id": {"many": false, "codecId": "pg/int4@1", "default": {"kind": "function", "expression": "autoincrement()"}, "dataType": "pg/int4", "nullable": false}, "status": {"many": false, "codecId": "pg/text@1", "default": {"kind": "literal", "value": "pending"}, "dataType": "pg/text", "nullable": false}, "created_at": {"many": false, "codecId": "pg/timestamptz-date@1", "default": {"kind": "function", "expression": "now()"}, "dataType": "pg/timestamptz", "nullable": false, "typeParams": {"precision": 3}}, "total_price": {"many": false, "codecId": "pg/numeric@1", "dataType": "pg/numeric", "nullable": false, "typeParams": {"scale": 2, "precision": 10}}, "customer_name": {"many": false, "codecId": "pg/text@1", "dataType": "pg/text", "nullable": false}, "customer_phone": {"many": false, "codecId": "pg/text@1", "dataType": "pg/text", "nullable": false}, "payment_method": {"many": false, "codecId": "pg/text@1", "dataType": "pg/text", "nullable": false}, "shipping_address": {"many": false, "codecId": "pg/text@1", "dataType": "pg/text", "nullable": false}}, "indexes": [], "uniques": [], "primaryKey": {"columns": ["id"]}, "foreignKeys": []}, "Product": {"columns": {"id": {"many": false, "codecId": "pg/int4@1", "default": {"kind": "function", "expression": "autoincrement()"}, "dataType": "pg/int4", "nullable": false}, "name": {"many": false, "codecId": "pg/text@1", "dataType": "pg/text", "nullable": false}, "price": {"many": false, "codecId": "pg/numeric@1", "dataType": "pg/numeric", "nullable": false, "typeParams": {"scale": 2, "precision": 10}}, "image_url": {"many": false, "codecId": "pg/text@1", "dataType": "pg/text", "nullable": true}, "created_at": {"many": false, "codecId": "pg/timestamptz-date@1", "default": {"kind": "function", "expression": "now()"}, "dataType": "pg/timestamptz", "nullable": false, "typeParams": {"precision": 3}}, "category_id": {"many": false, "codecId": "pg/int4@1", "dataType": "pg/int4", "nullable": false}, "description": {"many": false, "codecId": "pg/text@1", "dataType": "pg/text", "nullable": true}, "stock_quantity": {"many": false, "codecId": "pg/int4@1", "default": {"kind": "literal", "value": 0}, "dataType": "pg/int4", "nullable": false}}, "indexes": [{"name": "Product_category_id_idx_da7213d4", "prefix": "Product_category_id_idx", "unique": false, "columns": ["category_id"]}], "uniques": [], "primaryKey": {"columns": ["id"]}, "foreignKeys": [{"index": {"name": "Product_category_id_idx_da7213d4"}, "source": {"columns": ["category_id"], "tableName": "Product", "namespaceId": "public"}, "target": {"columns": ["id"], "tableName": "Category", "namespaceId": "public"}}]}, "Category": {"columns": {"id": {"many": false, "codecId": "pg/int4@1", "default": {"kind": "function", "expression": "autoincrement()"}, "dataType": "pg/int4", "nullable": false}, "name": {"many": false, "codecId": "pg/text@1", "dataType": "pg/text", "nullable": false}}, "indexes": [], "uniques": [{"columns": ["name"]}], "primaryKey": {"columns": ["id"]}, "foreignKeys": []}, "OrderItem": {"columns": {"id": {"many": false, "codecId": "pg/int4@1", "default": {"kind": "function", "expression": "autoincrement()"}, "dataType": "pg/int4", "nullable": false}, "price": {"many": false, "codecId": "pg/numeric@1", "dataType": "pg/numeric", "nullable": false, "typeParams": {"scale": 2, "precision": 10}}, "total": {"many": false, "codecId": "pg/numeric@1", "dataType": "pg/numeric", "nullable": false, "typeParams": {"scale": 2, "precision": 10}}, "discount": {"many": false, "codecId": "pg/numeric@1", "default": {"kind": "literal", "value": "0.00"}, "dataType": "pg/numeric", "nullable": false, "typeParams": {"scale": 2, "precision": 10}}, "order_id": {"many": false, "codecId": "pg/int4@1", "dataType": "pg/int4", "nullable": false}, "quantity": {"many": false, "codecId": "pg/int4@1", "dataType": "pg/int4", "nullable": false}, "product_id": {"many": false, "codecId": "pg/int4@1", "dataType": "pg/int4", "nullable": false}, "product_name": {"many": false, "codecId": "pg/text@1", "dataType": "pg/text", "nullable": false}}, "indexes": [{"name": "OrderItem_order_id_idx_39ad19ad", "prefix": "OrderItem_order_id_idx", "unique": false, "columns": ["order_id"]}, {"name": "OrderItem_product_id_idx_22a2b7d2", "prefix": "OrderItem_product_id_idx", "unique": false, "columns": ["product_id"]}], "uniques": [], "primaryKey": {"columns": ["id"]}, "foreignKeys": [{"index": {"name": "OrderItem_order_id_idx_39ad19ad"}, "source": {"columns": ["order_id"], "tableName": "OrderItem", "namespaceId": "public"}, "target": {"columns": ["id"], "tableName": "Order", "namespaceId": "public"}}, {"index": {"name": "OrderItem_product_id_idx_22a2b7d2"}, "source": {"columns": ["product_id"], "tableName": "OrderItem", "namespaceId": "public"}, "target": {"columns": ["id"], "tableName": "Product", "namespaceId": "public"}}]}, "ShopSetting": {"columns": {"id": {"many": false, "codecId": "pg/int4@1", "default": {"kind": "function", "expression": "autoincrement()"}, "dataType": "pg/int4", "nullable": false}, "updated_at": {"many": false, "codecId": "pg/timestamptz-date@1", "dataType": "pg/timestamptz", "nullable": false, "typeParams": {"precision": 3}}, "qr_code_url": {"many": false, "codecId": "pg/text@1", "dataType": "pg/text", "nullable": false}}, "indexes": [], "uniques": [], "primaryKey": {"columns": ["id"]}, "foreignKeys": []}}}}}, "storageHash": "110829a1c18b4825755fde8532a88fdded9a518611c99c123340247ccecbe5bb"}, "execution": {"mutations": {"defaults": [{"ref": {"entry": "ShopSetting", "field": "updated_at", "namespace": "public"}, "onCreate": {"id": "timestampNow", "kind": "generator", "params": {"precision": 3}}, "onUpdate": {"id": "timestampNow", "kind": "generator", "params": {"precision": 3}}}]}, "executionHash": "20c23ba59b7326227e3cd955ab7cfcfe5342bfbcca3167d9ad07797d7af0e9aa"}, "extensions": {}, "profileHash": "acce1918cc027c4643d54a338c3244818bcb05a68c5bf3bee655dc1ed12e8310", "targetFamily": "sql", "requiredCapabilities": ["conn.interactiveTransactions", "db.checkConstraint", "db.defaultInInsert", "db.distinctOn", "db.forKeyShare", "db.forNoKeyUpdate", "db.forShare", "db.forUpdate", "db.insertOnConflictSkip", "db.insertOnConflictTarget", "db.insertOnConflictWithoutTarget", "db.jsonAgg", "db.jsonAggWithoutTruncation", "db.lateral", "db.lockNowait", "db.lockOf", "db.lockSkipLocked", "db.outerReferencesInDerivedTables", "db.returning", "db.scalarList"]}
+df7c4055bbaa108e485a3947dbf0d503b0bf37a7bfe50f5797b72d34c56f1e44	2026-12-24 22:01:33.987514+00	{"meta": {}, "roots": {"Order": {"model": "Order", "namespace": "public"}, "Product": {"model": "Product", "namespace": "public"}, "Category": {"model": "Category", "namespace": "public"}, "OrderItem": {"model": "OrderItem", "namespace": "public"}, "ShopSetting": {"model": "ShopSetting", "namespace": "public"}}, "domain": {"namespaces": {"public": {"models": {"Order": {"fields": {"id": {"many": false, "type": {"kind": "scalar", "codecId": "pg/int4@1"}, "nullable": false}, "status": {"many": false, "type": {"kind": "scalar", "codecId": "pg/text@1"}, "nullable": false}, "created_at": {"many": false, "type": {"kind": "scalar", "codecId": "pg/timestamptz-date@1", "typeParams": {"precision": 3}}, "nullable": false}, "total_price": {"many": false, "type": {"kind": "scalar", "codecId": "pg/numeric@1", "typeParams": {"scale": 2, "precision": 10}}, "nullable": false}, "customer_name": {"many": false, "type": {"kind": "scalar", "codecId": "pg/text@1"}, "nullable": false}, "customer_phone": {"many": false, "type": {"kind": "scalar", "codecId": "pg/text@1"}, "nullable": false}, "payment_method": {"many": false, "type": {"kind": "scalar", "codecId": "pg/text@1"}, "nullable": false}, "shipping_address": {"many": false, "type": {"kind": "scalar", "codecId": "pg/text@1"}, "nullable": false}}, "storage": {"table": "Order", "fields": {"id": {"column": "id"}, "status": {"column": "status"}, "created_at": {"column": "created_at"}, "total_price": {"column": "total_price"}, "customer_name": {"column": "customer_name"}, "customer_phone": {"column": "customer_phone"}, "payment_method": {"column": "payment_method"}, "shipping_address": {"column": "shipping_address"}}, "namespaceId": "public"}, "relations": {"items": {"on": {"localFields": ["id"], "targetFields": ["order_id"]}, "to": {"model": "OrderItem", "namespace": "public"}, "cardinality": "1:N"}}}, "Product": {"fields": {"id": {"many": false, "type": {"kind": "scalar", "codecId": "pg/int4@1"}, "nullable": false}, "name": {"many": false, "type": {"kind": "scalar", "codecId": "pg/text@1"}, "nullable": false}, "price": {"many": false, "type": {"kind": "scalar", "codecId": "pg/numeric@1", "typeParams": {"scale": 2, "precision": 10}}, "nullable": false}, "image_url": {"many": false, "type": {"kind": "scalar", "codecId": "pg/text@1"}, "nullable": true}, "created_at": {"many": false, "type": {"kind": "scalar", "codecId": "pg/timestamptz-date@1", "typeParams": {"precision": 3}}, "nullable": false}, "category_id": {"many": false, "type": {"kind": "scalar", "codecId": "pg/int4@1"}, "nullable": false}, "description": {"many": false, "type": {"kind": "scalar", "codecId": "pg/text@1"}, "nullable": true}, "stock_quantity": {"many": false, "type": {"kind": "scalar", "codecId": "pg/int4@1"}, "nullable": false}}, "storage": {"table": "Product", "fields": {"id": {"column": "id"}, "name": {"column": "name"}, "price": {"column": "price"}, "image_url": {"column": "image_url"}, "created_at": {"column": "created_at"}, "category_id": {"column": "category_id"}, "description": {"column": "description"}, "stock_quantity": {"column": "stock_quantity"}}, "namespaceId": "public"}, "relations": {"category": {"on": {"localFields": ["category_id"], "targetFields": ["id"]}, "to": {"model": "Category", "namespace": "public"}, "nullable": false, "cardinality": "N:1"}, "order_items": {"on": {"localFields": ["id"], "targetFields": ["product_id"]}, "to": {"model": "OrderItem", "namespace": "public"}, "cardinality": "1:N"}}}, "Category": {"fields": {"id": {"many": false, "type": {"kind": "scalar", "codecId": "pg/int4@1"}, "nullable": false}, "name": {"many": false, "type": {"kind": "scalar", "codecId": "pg/text@1"}, "nullable": false}}, "storage": {"table": "Category", "fields": {"id": {"column": "id"}, "name": {"column": "name"}}, "namespaceId": "public"}, "relations": {"products": {"on": {"localFields": ["id"], "targetFields": ["category_id"]}, "to": {"model": "Product", "namespace": "public"}, "cardinality": "1:N"}}}, "OrderItem": {"fields": {"id": {"many": false, "type": {"kind": "scalar", "codecId": "pg/int4@1"}, "nullable": false}, "size": {"many": false, "type": {"kind": "scalar", "codecId": "sql/varchar@1", "typeParams": {"length": 10}}, "nullable": true}, "price": {"many": false, "type": {"kind": "scalar", "codecId": "pg/numeric@1", "typeParams": {"scale": 2, "precision": 10}}, "nullable": false}, "total": {"many": false, "type": {"kind": "scalar", "codecId": "pg/numeric@1", "typeParams": {"scale": 2, "precision": 10}}, "nullable": false}, "discount": {"many": false, "type": {"kind": "scalar", "codecId": "pg/numeric@1", "typeParams": {"scale": 2, "precision": 10}}, "nullable": false}, "order_id": {"many": false, "type": {"kind": "scalar", "codecId": "pg/int4@1"}, "nullable": false}, "quantity": {"many": false, "type": {"kind": "scalar", "codecId": "pg/int4@1"}, "nullable": false}, "product_id": {"many": false, "type": {"kind": "scalar", "codecId": "pg/int4@1"}, "nullable": false}, "product_name": {"many": false, "type": {"kind": "scalar", "codecId": "pg/text@1"}, "nullable": false}}, "storage": {"table": "OrderItem", "fields": {"id": {"column": "id"}, "size": {"column": "size"}, "price": {"column": "price"}, "total": {"column": "total"}, "discount": {"column": "discount"}, "order_id": {"column": "order_id"}, "quantity": {"column": "quantity"}, "product_id": {"column": "product_id"}, "product_name": {"column": "product_name"}}, "namespaceId": "public"}, "relations": {"order": {"on": {"localFields": ["order_id"], "targetFields": ["id"]}, "to": {"model": "Order", "namespace": "public"}, "nullable": false, "cardinality": "N:1"}, "product": {"on": {"localFields": ["product_id"], "targetFields": ["id"]}, "to": {"model": "Product", "namespace": "public"}, "nullable": false, "cardinality": "N:1"}}}, "ShopSetting": {"fields": {"id": {"many": false, "type": {"kind": "scalar", "codecId": "pg/int4@1"}, "nullable": false}, "updated_at": {"many": false, "type": {"kind": "scalar", "codecId": "pg/timestamptz-date@1", "typeParams": {"precision": 3}}, "nullable": false}, "qr_code_url": {"many": false, "type": {"kind": "scalar", "codecId": "pg/text@1"}, "nullable": false}}, "storage": {"table": "ShopSetting", "fields": {"id": {"column": "id"}, "updated_at": {"column": "updated_at"}, "qr_code_url": {"column": "qr_code_url"}}, "namespaceId": "public"}, "relations": {}}}}}}, "target": "postgres", "storage": {"namespaces": {"public": {"id": "public", "entries": {"table": {"Order": {"columns": {"id": {"many": false, "codecId": "pg/int4@1", "default": {"kind": "function", "expression": "autoincrement()"}, "dataType": "pg/int4", "nullable": false}, "status": {"many": false, "codecId": "pg/text@1", "default": {"kind": "literal", "value": "pending"}, "dataType": "pg/text", "nullable": false}, "created_at": {"many": false, "codecId": "pg/timestamptz-date@1", "default": {"kind": "function", "expression": "now()"}, "dataType": "pg/timestamptz", "nullable": false, "typeParams": {"precision": 3}}, "total_price": {"many": false, "codecId": "pg/numeric@1", "dataType": "pg/numeric", "nullable": false, "typeParams": {"scale": 2, "precision": 10}}, "customer_name": {"many": false, "codecId": "pg/text@1", "dataType": "pg/text", "nullable": false}, "customer_phone": {"many": false, "codecId": "pg/text@1", "dataType": "pg/text", "nullable": false}, "payment_method": {"many": false, "codecId": "pg/text@1", "dataType": "pg/text", "nullable": false}, "shipping_address": {"many": false, "codecId": "pg/text@1", "dataType": "pg/text", "nullable": false}}, "indexes": [], "uniques": [], "primaryKey": {"columns": ["id"]}, "foreignKeys": []}, "Product": {"columns": {"id": {"many": false, "codecId": "pg/int4@1", "default": {"kind": "function", "expression": "autoincrement()"}, "dataType": "pg/int4", "nullable": false}, "name": {"many": false, "codecId": "pg/text@1", "dataType": "pg/text", "nullable": false}, "price": {"many": false, "codecId": "pg/numeric@1", "dataType": "pg/numeric", "nullable": false, "typeParams": {"scale": 2, "precision": 10}}, "image_url": {"many": false, "codecId": "pg/text@1", "dataType": "pg/text", "nullable": true}, "created_at": {"many": false, "codecId": "pg/timestamptz-date@1", "default": {"kind": "function", "expression": "now()"}, "dataType": "pg/timestamptz", "nullable": false, "typeParams": {"precision": 3}}, "category_id": {"many": false, "codecId": "pg/int4@1", "dataType": "pg/int4", "nullable": false}, "description": {"many": false, "codecId": "pg/text@1", "dataType": "pg/text", "nullable": true}, "stock_quantity": {"many": false, "codecId": "pg/int4@1", "default": {"kind": "literal", "value": 0}, "dataType": "pg/int4", "nullable": false}}, "indexes": [{"name": "Product_category_id_idx_da7213d4", "prefix": "Product_category_id_idx", "unique": false, "columns": ["category_id"]}], "uniques": [], "primaryKey": {"columns": ["id"]}, "foreignKeys": [{"index": {"name": "Product_category_id_idx_da7213d4"}, "source": {"columns": ["category_id"], "tableName": "Product", "namespaceId": "public"}, "target": {"columns": ["id"], "tableName": "Category", "namespaceId": "public"}}]}, "Category": {"columns": {"id": {"many": false, "codecId": "pg/int4@1", "default": {"kind": "function", "expression": "autoincrement()"}, "dataType": "pg/int4", "nullable": false}, "name": {"many": false, "codecId": "pg/text@1", "dataType": "pg/text", "nullable": false}}, "indexes": [], "uniques": [{"columns": ["name"]}], "primaryKey": {"columns": ["id"]}, "foreignKeys": []}, "OrderItem": {"columns": {"id": {"many": false, "codecId": "pg/int4@1", "default": {"kind": "function", "expression": "autoincrement()"}, "dataType": "pg/int4", "nullable": false}, "size": {"many": false, "codecId": "sql/varchar@1", "dataType": "pg/varchar", "nullable": true, "typeParams": {"length": 10}}, "price": {"many": false, "codecId": "pg/numeric@1", "dataType": "pg/numeric", "nullable": false, "typeParams": {"scale": 2, "precision": 10}}, "total": {"many": false, "codecId": "pg/numeric@1", "dataType": "pg/numeric", "nullable": false, "typeParams": {"scale": 2, "precision": 10}}, "discount": {"many": false, "codecId": "pg/numeric@1", "default": {"kind": "literal", "value": "0.00"}, "dataType": "pg/numeric", "nullable": false, "typeParams": {"scale": 2, "precision": 10}}, "order_id": {"many": false, "codecId": "pg/int4@1", "dataType": "pg/int4", "nullable": false}, "quantity": {"many": false, "codecId": "pg/int4@1", "dataType": "pg/int4", "nullable": false}, "product_id": {"many": false, "codecId": "pg/int4@1", "dataType": "pg/int4", "nullable": false}, "product_name": {"many": false, "codecId": "pg/text@1", "dataType": "pg/text", "nullable": false}}, "indexes": [{"name": "OrderItem_order_id_idx_39ad19ad", "prefix": "OrderItem_order_id_idx", "unique": false, "columns": ["order_id"]}, {"name": "OrderItem_product_id_idx_22a2b7d2", "prefix": "OrderItem_product_id_idx", "unique": false, "columns": ["product_id"]}], "uniques": [], "primaryKey": {"columns": ["id"]}, "foreignKeys": [{"index": {"name": "OrderItem_order_id_idx_39ad19ad"}, "source": {"columns": ["order_id"], "tableName": "OrderItem", "namespaceId": "public"}, "target": {"columns": ["id"], "tableName": "Order", "namespaceId": "public"}}, {"index": {"name": "OrderItem_product_id_idx_22a2b7d2"}, "source": {"columns": ["product_id"], "tableName": "OrderItem", "namespaceId": "public"}, "target": {"columns": ["id"], "tableName": "Product", "namespaceId": "public"}}]}, "ShopSetting": {"columns": {"id": {"many": false, "codecId": "pg/int4@1", "default": {"kind": "function", "expression": "autoincrement()"}, "dataType": "pg/int4", "nullable": false}, "updated_at": {"many": false, "codecId": "pg/timestamptz-date@1", "dataType": "pg/timestamptz", "nullable": false, "typeParams": {"precision": 3}}, "qr_code_url": {"many": false, "codecId": "pg/text@1", "dataType": "pg/text", "nullable": false}}, "indexes": [], "uniques": [], "primaryKey": {"columns": ["id"]}, "foreignKeys": []}}}}}, "storageHash": "df7c4055bbaa108e485a3947dbf0d503b0bf37a7bfe50f5797b72d34c56f1e44"}, "execution": {"mutations": {"defaults": [{"ref": {"entry": "ShopSetting", "field": "updated_at", "namespace": "public"}, "onCreate": {"id": "timestampNow", "kind": "generator", "params": {"precision": 3}}, "onUpdate": {"id": "timestampNow", "kind": "generator", "params": {"precision": 3}}}]}, "executionHash": "20c23ba59b7326227e3cd955ab7cfcfe5342bfbcca3167d9ad07797d7af0e9aa"}, "extensions": {}, "profileHash": "acce1918cc027c4643d54a338c3244818bcb05a68c5bf3bee655dc1ed12e8310", "targetFamily": "sql", "requiredCapabilities": ["conn.interactiveTransactions", "db.checkConstraint", "db.defaultInInsert", "db.distinctOn", "db.forKeyShare", "db.forNoKeyUpdate", "db.forShare", "db.forUpdate", "db.insertOnConflictSkip", "db.insertOnConflictTarget", "db.insertOnConflictWithoutTarget", "db.jsonAgg", "db.jsonAggWithoutTruncation", "db.lateral", "db.lockNowait", "db.lockOf", "db.lockSkipLocked", "db.outerReferencesInDerivedTables", "db.returning", "db.scalarList"]}
+\.
+
+
+--
+-- Data for Name: ledger; Type: TABLE DATA; Schema: prisma; Owner: admin
+--
+
+COPY prisma.ledger (id, created_at, space, migration_name, migration_hash, origin_core_hash, origin_profile_hash, destination_core_hash, destination_profile_hash, operations) FROM stdin;
+1	2026-12-17 15:48:39.008128+00	_prisma	20261126T1200_create_prisma_tables	1937b046cea1886ca1b16cbbbcbc1e71006418183c34ee8885d48446576809f7	empty	\N	a09d73074364119375be59dce815cc2d47ce9c1789ea2fd977d20c6f51735307	\N	[{"id": "_prisma.check-release-candidate-columns.marker", "label": "Check the columns of table \\"prisma_contract\\".\\"marker\\"", "target": {"id": "postgres", "details": {"name": "marker", "schema": "prisma_contract", "objectType": "table"}}, "execute": [], "precheck": [{"sql": "WITH \\"table\\" AS (\\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\\n  WHERE n.nspname = $1 AND c.relname = $2\\n)\\nSELECT NOT EXISTS (SELECT 1 FROM \\"table\\") OR EXISTS (\\n  SELECT 1 FROM pg_attribute a JOIN \\"table\\" t ON a.attrelid = t.oid\\n  WHERE a.attname = $3 AND NOT a.attisdropped\\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\\n) AS \\"result\\"", "params": ["prisma_contract", "marker", "space", "text", true], "description": "Table \\"prisma_contract\\".\\"marker\\", which the release candidates of Prisma 8 created, must have column \\"space\\" of type text, NOT NULL. Prisma brings up to date only the tables the release candidates of Prisma 8 created, and leaves a table in another form, such as one from before the release candidates, as it is."}, {"sql": "WITH \\"table\\" AS (\\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\\n  WHERE n.nspname = $1 AND c.relname = $2\\n)\\nSELECT NOT EXISTS (SELECT 1 FROM \\"table\\") OR EXISTS (\\n  SELECT 1 FROM pg_attribute a JOIN \\"table\\" t ON a.attrelid = t.oid\\n  WHERE a.attname = $3 AND NOT a.attisdropped\\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\\n) AS \\"result\\"", "params": ["prisma_contract", "marker", "core_hash", "text", true], "description": "Table \\"prisma_contract\\".\\"marker\\", which the release candidates of Prisma 8 created, must have column \\"core_hash\\" of type text, NOT NULL. Prisma brings up to date only the tables the release candidates of Prisma 8 created, and leaves a table in another form, such as one from before the release candidates, as it is."}, {"sql": "WITH \\"table\\" AS (\\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\\n  WHERE n.nspname = $1 AND c.relname = $2\\n)\\nSELECT NOT EXISTS (SELECT 1 FROM \\"table\\") OR EXISTS (\\n  SELECT 1 FROM pg_attribute a JOIN \\"table\\" t ON a.attrelid = t.oid\\n  WHERE a.attname = $3 AND NOT a.attisdropped\\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\\n) AS \\"result\\"", "params": ["prisma_contract", "marker", "profile_hash", "text", true], "description": "Table \\"prisma_contract\\".\\"marker\\", which the release candidates of Prisma 8 created, must have column \\"profile_hash\\" of type text, NOT NULL. Prisma brings up to date only the tables the release candidates of Prisma 8 created, and leaves a table in another form, such as one from before the release candidates, as it is."}, {"sql": "WITH \\"table\\" AS (\\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\\n  WHERE n.nspname = $1 AND c.relname = $2\\n)\\nSELECT NOT EXISTS (SELECT 1 FROM \\"table\\") OR EXISTS (\\n  SELECT 1 FROM pg_attribute a JOIN \\"table\\" t ON a.attrelid = t.oid\\n  WHERE a.attname = $3 AND NOT a.attisdropped\\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\\n) AS \\"result\\"", "params": ["prisma_contract", "marker", "contract_json", "jsonb", false], "description": "Table \\"prisma_contract\\".\\"marker\\", which the release candidates of Prisma 8 created, must have column \\"contract_json\\" of type jsonb, nullable. Prisma brings up to date only the tables the release candidates of Prisma 8 created, and leaves a table in another form, such as one from before the release candidates, as it is."}, {"sql": "WITH \\"table\\" AS (\\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\\n  WHERE n.nspname = $1 AND c.relname = $2\\n)\\nSELECT NOT EXISTS (SELECT 1 FROM \\"table\\") OR EXISTS (\\n  SELECT 1 FROM pg_attribute a JOIN \\"table\\" t ON a.attrelid = t.oid\\n  WHERE a.attname = $3 AND NOT a.attisdropped\\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\\n) AS \\"result\\"", "params": ["prisma_contract", "marker", "canonical_version", "integer", false], "description": "Table \\"prisma_contract\\".\\"marker\\", which the release candidates of Prisma 8 created, must have column \\"canonical_version\\" of type integer, nullable. Prisma brings up to date only the tables the release candidates of Prisma 8 created, and leaves a table in another form, such as one from before the release candidates, as it is."}, {"sql": "WITH \\"table\\" AS (\\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\\n  WHERE n.nspname = $1 AND c.relname = $2\\n)\\nSELECT NOT EXISTS (SELECT 1 FROM \\"table\\") OR EXISTS (\\n  SELECT 1 FROM pg_attribute a JOIN \\"table\\" t ON a.attrelid = t.oid\\n  WHERE a.attname = $3 AND NOT a.attisdropped\\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\\n) AS \\"result\\"", "params": ["prisma_contract", "marker", "updated_at", "timestamp with time zone", true], "description": "Table \\"prisma_contract\\".\\"marker\\", which the release candidates of Prisma 8 created, must have column \\"updated_at\\" of type timestamp with time zone, NOT NULL. Prisma brings up to date only the tables the release candidates of Prisma 8 created, and leaves a table in another form, such as one from before the release candidates, as it is."}, {"sql": "WITH \\"table\\" AS (\\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\\n  WHERE n.nspname = $1 AND c.relname = $2\\n)\\nSELECT NOT EXISTS (SELECT 1 FROM \\"table\\") OR EXISTS (\\n  SELECT 1 FROM pg_attribute a JOIN \\"table\\" t ON a.attrelid = t.oid\\n  WHERE a.attname = $3 AND NOT a.attisdropped\\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\\n) AS \\"result\\"", "params": ["prisma_contract", "marker", "app_tag", "text", false], "description": "Table \\"prisma_contract\\".\\"marker\\", which the release candidates of Prisma 8 created, must have column \\"app_tag\\" of type text, nullable. Prisma brings up to date only the tables the release candidates of Prisma 8 created, and leaves a table in another form, such as one from before the release candidates, as it is."}, {"sql": "WITH \\"table\\" AS (\\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\\n  WHERE n.nspname = $1 AND c.relname = $2\\n)\\nSELECT NOT EXISTS (SELECT 1 FROM \\"table\\") OR EXISTS (\\n  SELECT 1 FROM pg_attribute a JOIN \\"table\\" t ON a.attrelid = t.oid\\n  WHERE a.attname = $3 AND NOT a.attisdropped\\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\\n) AS \\"result\\"", "params": ["prisma_contract", "marker", "meta", "jsonb", true], "description": "Table \\"prisma_contract\\".\\"marker\\", which the release candidates of Prisma 8 created, must have column \\"meta\\" of type jsonb, NOT NULL. Prisma brings up to date only the tables the release candidates of Prisma 8 created, and leaves a table in another form, such as one from before the release candidates, as it is."}, {"sql": "WITH \\"table\\" AS (\\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\\n  WHERE n.nspname = $1 AND c.relname = $2\\n)\\nSELECT NOT EXISTS (SELECT 1 FROM \\"table\\") OR EXISTS (\\n  SELECT 1 FROM pg_attribute a JOIN \\"table\\" t ON a.attrelid = t.oid\\n  WHERE a.attname = $3 AND NOT a.attisdropped\\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\\n) AS \\"result\\"", "params": ["prisma_contract", "marker", "invariants", "text[]", true], "description": "Table \\"prisma_contract\\".\\"marker\\", which the release candidates of Prisma 8 created, must have column \\"invariants\\" of type text[], NOT NULL. Prisma brings up to date only the tables the release candidates of Prisma 8 created, and leaves a table in another form, such as one from before the release candidates, as it is."}], "postcheck": [], "operationClass": "additive"}, {"id": "_prisma.check-release-candidate-columns.ledger", "label": "Check the columns of table \\"prisma_contract\\".\\"ledger\\"", "target": {"id": "postgres", "details": {"name": "ledger", "schema": "prisma_contract", "objectType": "table"}}, "execute": [], "precheck": [{"sql": "WITH \\"table\\" AS (\\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\\n  WHERE n.nspname = $1 AND c.relname = $2\\n)\\nSELECT NOT EXISTS (SELECT 1 FROM \\"table\\") OR EXISTS (\\n  SELECT 1 FROM pg_attribute a JOIN \\"table\\" t ON a.attrelid = t.oid\\n  WHERE a.attname = $3 AND NOT a.attisdropped\\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\\n) AS \\"result\\"", "params": ["prisma_contract", "ledger", "id", "bigint", true], "description": "Table \\"prisma_contract\\".\\"ledger\\", which the release candidates of Prisma 8 created, must have column \\"id\\" of type bigint, NOT NULL. Prisma brings up to date only the tables the release candidates of Prisma 8 created, and leaves a table in another form, such as one from before the release candidates, as it is."}, {"sql": "WITH \\"table\\" AS (\\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\\n  WHERE n.nspname = $1 AND c.relname = $2\\n)\\nSELECT NOT EXISTS (SELECT 1 FROM \\"table\\") OR EXISTS (\\n  SELECT 1 FROM pg_attribute a JOIN \\"table\\" t ON a.attrelid = t.oid\\n  WHERE a.attname = $3 AND NOT a.attisdropped\\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\\n) AS \\"result\\"", "params": ["prisma_contract", "ledger", "created_at", "timestamp with time zone", true], "description": "Table \\"prisma_contract\\".\\"ledger\\", which the release candidates of Prisma 8 created, must have column \\"created_at\\" of type timestamp with time zone, NOT NULL. Prisma brings up to date only the tables the release candidates of Prisma 8 created, and leaves a table in another form, such as one from before the release candidates, as it is."}, {"sql": "WITH \\"table\\" AS (\\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\\n  WHERE n.nspname = $1 AND c.relname = $2\\n)\\nSELECT NOT EXISTS (SELECT 1 FROM \\"table\\") OR EXISTS (\\n  SELECT 1 FROM pg_attribute a JOIN \\"table\\" t ON a.attrelid = t.oid\\n  WHERE a.attname = $3 AND NOT a.attisdropped\\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\\n) AS \\"result\\"", "params": ["prisma_contract", "ledger", "space", "text", true], "description": "Table \\"prisma_contract\\".\\"ledger\\", which the release candidates of Prisma 8 created, must have column \\"space\\" of type text, NOT NULL. Prisma brings up to date only the tables the release candidates of Prisma 8 created, and leaves a table in another form, such as one from before the release candidates, as it is."}, {"sql": "WITH \\"table\\" AS (\\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\\n  WHERE n.nspname = $1 AND c.relname = $2\\n)\\nSELECT NOT EXISTS (SELECT 1 FROM \\"table\\") OR EXISTS (\\n  SELECT 1 FROM pg_attribute a JOIN \\"table\\" t ON a.attrelid = t.oid\\n  WHERE a.attname = $3 AND NOT a.attisdropped\\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\\n) AS \\"result\\"", "params": ["prisma_contract", "ledger", "migration_name", "text", true], "description": "Table \\"prisma_contract\\".\\"ledger\\", which the release candidates of Prisma 8 created, must have column \\"migration_name\\" of type text, NOT NULL. Prisma brings up to date only the tables the release candidates of Prisma 8 created, and leaves a table in another form, such as one from before the release candidates, as it is."}, {"sql": "WITH \\"table\\" AS (\\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\\n  WHERE n.nspname = $1 AND c.relname = $2\\n)\\nSELECT NOT EXISTS (SELECT 1 FROM \\"table\\") OR EXISTS (\\n  SELECT 1 FROM pg_attribute a JOIN \\"table\\" t ON a.attrelid = t.oid\\n  WHERE a.attname = $3 AND NOT a.attisdropped\\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\\n) AS \\"result\\"", "params": ["prisma_contract", "ledger", "migration_hash", "text", true], "description": "Table \\"prisma_contract\\".\\"ledger\\", which the release candidates of Prisma 8 created, must have column \\"migration_hash\\" of type text, NOT NULL. Prisma brings up to date only the tables the release candidates of Prisma 8 created, and leaves a table in another form, such as one from before the release candidates, as it is."}, {"sql": "WITH \\"table\\" AS (\\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\\n  WHERE n.nspname = $1 AND c.relname = $2\\n)\\nSELECT NOT EXISTS (SELECT 1 FROM \\"table\\") OR EXISTS (\\n  SELECT 1 FROM pg_attribute a JOIN \\"table\\" t ON a.attrelid = t.oid\\n  WHERE a.attname = $3 AND NOT a.attisdropped\\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\\n) AS \\"result\\"", "params": ["prisma_contract", "ledger", "origin_core_hash", "text", false], "description": "Table \\"prisma_contract\\".\\"ledger\\", which the release candidates of Prisma 8 created, must have column \\"origin_core_hash\\" of type text, nullable. Prisma brings up to date only the tables the release candidates of Prisma 8 created, and leaves a table in another form, such as one from before the release candidates, as it is."}, {"sql": "WITH \\"table\\" AS (\\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\\n  WHERE n.nspname = $1 AND c.relname = $2\\n)\\nSELECT NOT EXISTS (SELECT 1 FROM \\"table\\") OR EXISTS (\\n  SELECT 1 FROM pg_attribute a JOIN \\"table\\" t ON a.attrelid = t.oid\\n  WHERE a.attname = $3 AND NOT a.attisdropped\\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\\n) AS \\"result\\"", "params": ["prisma_contract", "ledger", "origin_profile_hash", "text", false], "description": "Table \\"prisma_contract\\".\\"ledger\\", which the release candidates of Prisma 8 created, must have column \\"origin_profile_hash\\" of type text, nullable. Prisma brings up to date only the tables the release candidates of Prisma 8 created, and leaves a table in another form, such as one from before the release candidates, as it is."}, {"sql": "WITH \\"table\\" AS (\\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\\n  WHERE n.nspname = $1 AND c.relname = $2\\n)\\nSELECT NOT EXISTS (SELECT 1 FROM \\"table\\") OR EXISTS (\\n  SELECT 1 FROM pg_attribute a JOIN \\"table\\" t ON a.attrelid = t.oid\\n  WHERE a.attname = $3 AND NOT a.attisdropped\\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\\n) AS \\"result\\"", "params": ["prisma_contract", "ledger", "destination_core_hash", "text", true], "description": "Table \\"prisma_contract\\".\\"ledger\\", which the release candidates of Prisma 8 created, must have column \\"destination_core_hash\\" of type text, NOT NULL. Prisma brings up to date only the tables the release candidates of Prisma 8 created, and leaves a table in another form, such as one from before the release candidates, as it is."}, {"sql": "WITH \\"table\\" AS (\\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\\n  WHERE n.nspname = $1 AND c.relname = $2\\n)\\nSELECT NOT EXISTS (SELECT 1 FROM \\"table\\") OR EXISTS (\\n  SELECT 1 FROM pg_attribute a JOIN \\"table\\" t ON a.attrelid = t.oid\\n  WHERE a.attname = $3 AND NOT a.attisdropped\\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\\n) AS \\"result\\"", "params": ["prisma_contract", "ledger", "destination_profile_hash", "text", false], "description": "Table \\"prisma_contract\\".\\"ledger\\", which the release candidates of Prisma 8 created, must have column \\"destination_profile_hash\\" of type text, nullable. Prisma brings up to date only the tables the release candidates of Prisma 8 created, and leaves a table in another form, such as one from before the release candidates, as it is."}, {"sql": "WITH \\"table\\" AS (\\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\\n  WHERE n.nspname = $1 AND c.relname = $2\\n)\\nSELECT NOT EXISTS (SELECT 1 FROM \\"table\\") OR EXISTS (\\n  SELECT 1 FROM pg_attribute a JOIN \\"table\\" t ON a.attrelid = t.oid\\n  WHERE a.attname = $3 AND NOT a.attisdropped\\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\\n) AS \\"result\\"", "params": ["prisma_contract", "ledger", "operations", "jsonb", true], "description": "Table \\"prisma_contract\\".\\"ledger\\", which the release candidates of Prisma 8 created, must have column \\"operations\\" of type jsonb, NOT NULL. Prisma brings up to date only the tables the release candidates of Prisma 8 created, and leaves a table in another form, such as one from before the release candidates, as it is."}], "postcheck": [], "operationClass": "additive"}, {"id": "_prisma.check-release-candidate-columns.contract", "label": "Check the columns of table \\"prisma_contract\\".\\"contract\\"", "target": {"id": "postgres", "details": {"name": "contract", "schema": "prisma_contract", "objectType": "table"}}, "execute": [], "precheck": [{"sql": "WITH \\"table\\" AS (\\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\\n  WHERE n.nspname = $1 AND c.relname = $2\\n)\\nSELECT NOT EXISTS (SELECT 1 FROM \\"table\\") OR EXISTS (\\n  SELECT 1 FROM pg_attribute a JOIN \\"table\\" t ON a.attrelid = t.oid\\n  WHERE a.attname = $3 AND NOT a.attisdropped\\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\\n) AS \\"result\\"", "params": ["prisma_contract", "contract", "core_hash", "text", true], "description": "Table \\"prisma_contract\\".\\"contract\\", which the release candidates of Prisma 8 created, must have column \\"core_hash\\" of type text, NOT NULL. Prisma brings up to date only the tables the release candidates of Prisma 8 created, and leaves a table in another form, such as one from before the release candidates, as it is."}, {"sql": "WITH \\"table\\" AS (\\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\\n  WHERE n.nspname = $1 AND c.relname = $2\\n)\\nSELECT NOT EXISTS (SELECT 1 FROM \\"table\\") OR EXISTS (\\n  SELECT 1 FROM pg_attribute a JOIN \\"table\\" t ON a.attrelid = t.oid\\n  WHERE a.attname = $3 AND NOT a.attisdropped\\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\\n) AS \\"result\\"", "params": ["prisma_contract", "contract", "created_at", "timestamp with time zone", true], "description": "Table \\"prisma_contract\\".\\"contract\\", which the release candidates of Prisma 8 created, must have column \\"created_at\\" of type timestamp with time zone, NOT NULL. Prisma brings up to date only the tables the release candidates of Prisma 8 created, and leaves a table in another form, such as one from before the release candidates, as it is."}, {"sql": "WITH \\"table\\" AS (\\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\\n  WHERE n.nspname = $1 AND c.relname = $2\\n)\\nSELECT NOT EXISTS (SELECT 1 FROM \\"table\\") OR EXISTS (\\n  SELECT 1 FROM pg_attribute a JOIN \\"table\\" t ON a.attrelid = t.oid\\n  WHERE a.attname = $3 AND NOT a.attisdropped\\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\\n) AS \\"result\\"", "params": ["prisma_contract", "contract", "contract_json", "jsonb", true], "description": "Table \\"prisma_contract\\".\\"contract\\", which the release candidates of Prisma 8 created, must have column \\"contract_json\\" of type jsonb, NOT NULL. Prisma brings up to date only the tables the release candidates of Prisma 8 created, and leaves a table in another form, such as one from before the release candidates, as it is."}], "postcheck": [], "operationClass": "additive"}, {"id": "_prisma.check-schema-holds-only-prisma-tables", "label": "Check that schema \\"prisma\\" holds only Prisma's own tables", "target": {"id": "postgres"}, "execute": [], "precheck": [{"sql": "SELECT EXISTS (\\n  SELECT 1 FROM pg_catalog.pg_class c\\n  WHERE c.relnamespace = to_regnamespace($1) AND c.relname = 'signatures' AND c.relkind = 'r'\\n    AND (\\n      SELECT count(*) FROM pg_catalog.pg_attribute a\\n      WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped\\n        AND (a.attname::text, format_type(a.atttypid, a.atttypmod)) IN (\\n          ('space', 'text'), ('core_hash', 'text'), ('profile_hash', 'text'), ('invariants', 'text[]')\\n        )\\n    ) = 4\\n) OR NOT EXISTS (WITH \\"expected\\" AS (\\n  SELECT * FROM jsonb_to_recordset($2::jsonb) AS e(\\"table\\" text, \\"column\\" text, \\"type\\" text, \\"notNull\\" boolean)\\n), \\"own\\" AS (\\n  SELECT c.oid FROM pg_catalog.pg_class c\\n  WHERE c.relnamespace = to_regnamespace($1) AND c.relkind = 'r'\\n    AND c.relname::text IN (SELECT \\"table\\" FROM \\"expected\\")\\n    AND (EXISTS (SELECT 1 FROM \\"expected\\" WHERE \\"table\\" = c.relname::text AND \\"column\\" IS NULL) OR NOT EXISTS (\\n      (SELECT a.attname::text, format_type(a.atttypid, a.atttypmod), a.attnotnull\\n       FROM pg_catalog.pg_attribute a WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped\\n       EXCEPT\\n       SELECT \\"column\\", \\"type\\", \\"notNull\\" FROM \\"expected\\" WHERE \\"table\\" = c.relname::text)\\n      UNION ALL\\n      (SELECT \\"column\\", \\"type\\", \\"notNull\\" FROM \\"expected\\" WHERE \\"table\\" = c.relname::text\\n       EXCEPT\\n       SELECT a.attname::text, format_type(a.atttypid, a.atttypmod), a.attnotnull\\n       FROM pg_catalog.pg_attribute a WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped)\\n    ))\\n), \\"owned sequence\\" AS (\\n  SELECT d.objid AS oid FROM pg_catalog.pg_depend d JOIN pg_catalog.pg_class t ON d.refobjid = t.oid\\n  WHERE d.classid = 'pg_catalog.pg_class'::regclass AND d.refclassid = 'pg_catalog.pg_class'::regclass\\n    AND d.deptype IN ('a', 'i') AND t.relnamespace = to_regnamespace($1)\\n)\\nSELECT 1\\nFROM pg_catalog.pg_depend d\\nWHERE d.refclassid = 'pg_catalog.pg_namespace'::regclass AND d.refobjid = to_regnamespace($1) AND d.deptype = 'n'\\n  AND NOT (d.classid = 'pg_catalog.pg_class'::regclass\\n    AND d.objid IN (SELECT oid FROM \\"own\\" UNION ALL SELECT oid FROM \\"owned sequence\\"))) AS \\"result\\"", "meta": {"schemaHoldsOnly": {"schema": "prisma", "tables": [{"name": "signatures", "columns": [{"name": "space", "type": "text", "notNull": true}, {"name": "core_hash", "type": "text", "notNull": true}, {"name": "profile_hash", "type": "text", "notNull": true}, {"name": "invariants", "type": "text[]", "notNull": true}, {"name": "signed_at", "type": "timestamp with time zone", "notNull": true}]}, {"name": "config", "columns": [{"name": "id", "type": "boolean", "notNull": true}, {"name": "policies", "type": "jsonb", "notNull": true}]}, {"name": "ledger", "columns": [{"name": "id", "type": "bigint", "notNull": true}, {"name": "created_at", "type": "timestamp with time zone", "notNull": true}, {"name": "space", "type": "text", "notNull": true}, {"name": "migration_name", "type": "text", "notNull": true}, {"name": "migration_hash", "type": "text", "notNull": true}, {"name": "origin_core_hash", "type": "text", "notNull": false}, {"name": "origin_profile_hash", "type": "text", "notNull": false}, {"name": "destination_core_hash", "type": "text", "notNull": true}, {"name": "destination_profile_hash", "type": "text", "notNull": false}, {"name": "operations", "type": "jsonb", "notNull": true}]}, {"name": "contract", "columns": [{"name": "core_hash", "type": "text", "notNull": true}, {"name": "created_at", "type": "timestamp with time zone", "notNull": true}, {"name": "contract_json", "type": "jsonb", "notNull": true}]}, {"name": "marker", "columns": [{"name": "space", "type": "text", "notNull": true}, {"name": "core_hash", "type": "text", "notNull": true}, {"name": "profile_hash", "type": "text", "notNull": true}, {"name": "contract_json", "type": "jsonb", "notNull": false}, {"name": "canonical_version", "type": "integer", "notNull": false}, {"name": "updated_at", "type": "timestamp with time zone", "notNull": true}, {"name": "app_tag", "type": "text", "notNull": false}, {"name": "meta", "type": "jsonb", "notNull": true}, {"name": "invariants", "type": "text[]", "notNull": true}]}]}}, "params": ["prisma", "[{\\"table\\":\\"signatures\\",\\"column\\":\\"space\\",\\"type\\":\\"text\\",\\"notNull\\":true},{\\"table\\":\\"signatures\\",\\"column\\":\\"core_hash\\",\\"type\\":\\"text\\",\\"notNull\\":true},{\\"table\\":\\"signatures\\",\\"column\\":\\"profile_hash\\",\\"type\\":\\"text\\",\\"notNull\\":true},{\\"table\\":\\"signatures\\",\\"column\\":\\"invariants\\",\\"type\\":\\"text[]\\",\\"notNull\\":true},{\\"table\\":\\"signatures\\",\\"column\\":\\"signed_at\\",\\"type\\":\\"timestamp with time zone\\",\\"notNull\\":true},{\\"table\\":\\"config\\",\\"column\\":\\"id\\",\\"type\\":\\"boolean\\",\\"notNull\\":true},{\\"table\\":\\"config\\",\\"column\\":\\"policies\\",\\"type\\":\\"jsonb\\",\\"notNull\\":true},{\\"table\\":\\"ledger\\",\\"column\\":\\"id\\",\\"type\\":\\"bigint\\",\\"notNull\\":true},{\\"table\\":\\"ledger\\",\\"column\\":\\"created_at\\",\\"type\\":\\"timestamp with time zone\\",\\"notNull\\":true},{\\"table\\":\\"ledger\\",\\"column\\":\\"space\\",\\"type\\":\\"text\\",\\"notNull\\":true},{\\"table\\":\\"ledger\\",\\"column\\":\\"migration_name\\",\\"type\\":\\"text\\",\\"notNull\\":true},{\\"table\\":\\"ledger\\",\\"column\\":\\"migration_hash\\",\\"type\\":\\"text\\",\\"notNull\\":true},{\\"table\\":\\"ledger\\",\\"column\\":\\"origin_core_hash\\",\\"type\\":\\"text\\",\\"notNull\\":false},{\\"table\\":\\"ledger\\",\\"column\\":\\"origin_profile_hash\\",\\"type\\":\\"text\\",\\"notNull\\":false},{\\"table\\":\\"ledger\\",\\"column\\":\\"destination_core_hash\\",\\"type\\":\\"text\\",\\"notNull\\":true},{\\"table\\":\\"ledger\\",\\"column\\":\\"destination_profile_hash\\",\\"type\\":\\"text\\",\\"notNull\\":false},{\\"table\\":\\"ledger\\",\\"column\\":\\"operations\\",\\"type\\":\\"jsonb\\",\\"notNull\\":true},{\\"table\\":\\"contract\\",\\"column\\":\\"core_hash\\",\\"type\\":\\"text\\",\\"notNull\\":true},{\\"table\\":\\"contract\\",\\"column\\":\\"created_at\\",\\"type\\":\\"timestamp with time zone\\",\\"notNull\\":true},{\\"table\\":\\"contract\\",\\"column\\":\\"contract_json\\",\\"type\\":\\"jsonb\\",\\"notNull\\":true},{\\"table\\":\\"marker\\",\\"column\\":\\"space\\",\\"type\\":\\"text\\",\\"notNull\\":true},{\\"table\\":\\"marker\\",\\"column\\":\\"core_hash\\",\\"type\\":\\"text\\",\\"notNull\\":true},{\\"table\\":\\"marker\\",\\"column\\":\\"profile_hash\\",\\"type\\":\\"text\\",\\"notNull\\":true},{\\"table\\":\\"marker\\",\\"column\\":\\"contract_json\\",\\"type\\":\\"jsonb\\",\\"notNull\\":false},{\\"table\\":\\"marker\\",\\"column\\":\\"canonical_version\\",\\"type\\":\\"integer\\",\\"notNull\\":false},{\\"table\\":\\"marker\\",\\"column\\":\\"updated_at\\",\\"type\\":\\"timestamp with time zone\\",\\"notNull\\":true},{\\"table\\":\\"marker\\",\\"column\\":\\"app_tag\\",\\"type\\":\\"text\\",\\"notNull\\":false},{\\"table\\":\\"marker\\",\\"column\\":\\"meta\\",\\"type\\":\\"jsonb\\",\\"notNull\\":true},{\\"table\\":\\"marker\\",\\"column\\":\\"invariants\\",\\"type\\":\\"text[]\\",\\"notNull\\":true}]"], "description": "Schema \\"prisma\\" must hold nothing but Prisma's own tables, because this release keeps its own tables in \\"prisma\\" and never mixes them with a project's own objects. A schema \\"prisma\\" that holds anything else, and has no table \\"signatures\\" of Prisma's, is the project's own. Rename it with ALTER SCHEMA \\"prisma\\" RENAME TO <other schema>, change the contract and every other place that names it to the new name, then run the command again. This command found objects there that Prisma did not create."}, {"sql": "SELECT to_regnamespace($2) IS NOT NULL OR NOT EXISTS (\\n  SELECT 1 FROM pg_namespace n\\n  WHERE n.nspname = $1\\n    AND NOT (has_schema_privilege(n.oid, 'USAGE') AND has_schema_privilege(n.oid, 'CREATE'))\\n    AND NOT EXISTS (\\n      SELECT 1 FROM pg_depend\\n      WHERE refclassid = 'pg_namespace'::regclass AND refobjid = n.oid AND deptype = 'n'\\n    )\\n) AS \\"result\\"", "params": ["prisma", "prisma_contract"], "description": "The role that runs this command must have the USAGE and CREATE privileges on schema \\"prisma\\" while the schema is empty, because Prisma creates its own tables in an empty \\"prisma\\". Grant them with GRANT USAGE, CREATE ON SCHEMA \\"prisma\\" TO <migrating role>, or drop the schema with DROP SCHEMA \\"prisma\\", then run the command again."}], "postcheck": [], "operationClass": "additive"}, {"id": "_prisma.rename-release-candidate-schema", "meta": {"runner": {"reason": "postcheck_pre_satisfied", "skipped": true}}, "label": "Rename schema \\"prisma_contract\\" to \\"prisma\\"", "target": {"id": "postgres"}, "execute": [], "precheck": [], "postcheck": [{"sql": "SELECT to_regnamespace($1) IS NULL AS \\"result\\"", "params": ["prisma_contract"], "description": "Schema \\"prisma_contract\\" must no longer exist once it is renamed to \\"prisma\\"."}], "operationClass": "widening"}, {"id": "_prisma.create-schema", "label": "Create schema \\"prisma\\"", "target": {"id": "postgres"}, "execute": [{"sql": "CREATE SCHEMA IF NOT EXISTS \\"prisma\\"", "description": "create schema \\"prisma\\""}], "precheck": [], "postcheck": [{"sql": "SELECT to_regnamespace($1) IS NOT NULL AS \\"result\\"", "params": ["prisma"], "description": "Schema \\"prisma\\" must exist."}], "operationClass": "additive"}, {"id": "_prisma.create-table.signatures", "label": "Create table \\"prisma\\".\\"signatures\\"", "target": {"id": "postgres", "details": {"name": "signatures", "schema": "prisma", "objectType": "table"}}, "execute": [{"sql": "CREATE TABLE IF NOT EXISTS \\"prisma\\".\\"signatures\\" (\\n  \\"space\\" text NOT NULL PRIMARY KEY,\\n  \\"core_hash\\" text NOT NULL,\\n  \\"profile_hash\\" text NOT NULL,\\n  \\"invariants\\" text[] DEFAULT '{}'::text[] NOT NULL,\\n  \\"signed_at\\" timestamptz DEFAULT (now()) NOT NULL\\n)", "description": "create table \\"prisma\\".\\"signatures\\""}], "precheck": [], "postcheck": [{"sql": "SELECT to_regclass($1) IS NOT NULL AS \\"result\\"", "params": ["\\"prisma\\".\\"signatures\\""], "description": "Table \\"prisma\\".\\"signatures\\" must exist."}], "operationClass": "additive"}, {"id": "_prisma.create-table.config", "label": "Create table \\"prisma\\".\\"config\\"", "target": {"id": "postgres", "details": {"name": "config", "schema": "prisma", "objectType": "table"}}, "execute": [{"sql": "CREATE TABLE IF NOT EXISTS \\"prisma\\".\\"config\\" (\\n  \\"id\\" boolean DEFAULT true NOT NULL PRIMARY KEY,\\n  \\"policies\\" jsonb DEFAULT '{}'::jsonb NOT NULL,\\n  CONSTRAINT \\"config_single_row\\" CHECK (\\"id\\")\\n)", "description": "create table \\"prisma\\".\\"config\\""}], "precheck": [], "postcheck": [{"sql": "SELECT to_regclass($1) IS NOT NULL AS \\"result\\"", "params": ["\\"prisma\\".\\"config\\""], "description": "Table \\"prisma\\".\\"config\\" must exist."}], "operationClass": "additive"}, {"id": "_prisma.create-table.ledger", "label": "Create table \\"prisma\\".\\"ledger\\"", "target": {"id": "postgres", "details": {"name": "ledger", "schema": "prisma", "objectType": "table"}}, "execute": [{"sql": "CREATE TABLE IF NOT EXISTS \\"prisma\\".\\"ledger\\" (\\n  \\"id\\" bigserial PRIMARY KEY,\\n  \\"created_at\\" timestamptz DEFAULT (now()) NOT NULL,\\n  \\"space\\" text NOT NULL,\\n  \\"migration_name\\" text NOT NULL,\\n  \\"migration_hash\\" text NOT NULL,\\n  \\"origin_core_hash\\" text,\\n  \\"origin_profile_hash\\" text,\\n  \\"destination_core_hash\\" text NOT NULL,\\n  \\"destination_profile_hash\\" text,\\n  \\"operations\\" jsonb NOT NULL\\n)", "description": "create table \\"prisma\\".\\"ledger\\""}], "precheck": [], "postcheck": [{"sql": "SELECT to_regclass($1) IS NOT NULL AS \\"result\\"", "params": ["\\"prisma\\".\\"ledger\\""], "description": "Table \\"prisma\\".\\"ledger\\" must exist."}], "operationClass": "additive"}, {"id": "_prisma.create-table.contract", "label": "Create table \\"prisma\\".\\"contract\\"", "target": {"id": "postgres", "details": {"name": "contract", "schema": "prisma", "objectType": "table"}}, "execute": [{"sql": "CREATE TABLE IF NOT EXISTS \\"prisma\\".\\"contract\\" (\\n  \\"core_hash\\" text NOT NULL PRIMARY KEY,\\n  \\"created_at\\" timestamptz DEFAULT (now()) NOT NULL,\\n  \\"contract_json\\" jsonb NOT NULL\\n)", "description": "create table \\"prisma\\".\\"contract\\""}], "precheck": [], "postcheck": [{"sql": "SELECT to_regclass($1) IS NOT NULL AS \\"result\\"", "params": ["\\"prisma\\".\\"contract\\""], "description": "Table \\"prisma\\".\\"contract\\" must exist."}], "operationClass": "additive"}, {"id": "_prisma.check-columns.marker", "label": "Check the columns of table \\"prisma\\".\\"marker\\"", "target": {"id": "postgres", "details": {"name": "marker", "schema": "prisma", "objectType": "table"}}, "execute": [], "precheck": [{"sql": "WITH \\"table\\" AS (\\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\\n  WHERE n.nspname = $1 AND c.relname = $2\\n)\\nSELECT NOT EXISTS (SELECT 1 FROM \\"table\\") OR EXISTS (\\n  SELECT 1 FROM pg_attribute a JOIN \\"table\\" t ON a.attrelid = t.oid\\n  WHERE a.attname = $3 AND NOT a.attisdropped\\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\\n) AS \\"result\\"", "params": ["prisma", "marker", "space", "text", true], "description": "Table \\"prisma\\".\\"marker\\" must have column \\"space\\" of type text, NOT NULL. Prisma moves the rows of this table only in the form the release candidates of Prisma 8 created it in, and leaves a table in another form as it is."}, {"sql": "WITH \\"table\\" AS (\\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\\n  WHERE n.nspname = $1 AND c.relname = $2\\n)\\nSELECT NOT EXISTS (SELECT 1 FROM \\"table\\") OR EXISTS (\\n  SELECT 1 FROM pg_attribute a JOIN \\"table\\" t ON a.attrelid = t.oid\\n  WHERE a.attname = $3 AND NOT a.attisdropped\\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\\n) AS \\"result\\"", "params": ["prisma", "marker", "core_hash", "text", true], "description": "Table \\"prisma\\".\\"marker\\" must have column \\"core_hash\\" of type text, NOT NULL. Prisma moves the rows of this table only in the form the release candidates of Prisma 8 created it in, and leaves a table in another form as it is."}, {"sql": "WITH \\"table\\" AS (\\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\\n  WHERE n.nspname = $1 AND c.relname = $2\\n)\\nSELECT NOT EXISTS (SELECT 1 FROM \\"table\\") OR EXISTS (\\n  SELECT 1 FROM pg_attribute a JOIN \\"table\\" t ON a.attrelid = t.oid\\n  WHERE a.attname = $3 AND NOT a.attisdropped\\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\\n) AS \\"result\\"", "params": ["prisma", "marker", "profile_hash", "text", true], "description": "Table \\"prisma\\".\\"marker\\" must have column \\"profile_hash\\" of type text, NOT NULL. Prisma moves the rows of this table only in the form the release candidates of Prisma 8 created it in, and leaves a table in another form as it is."}, {"sql": "WITH \\"table\\" AS (\\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\\n  WHERE n.nspname = $1 AND c.relname = $2\\n)\\nSELECT NOT EXISTS (SELECT 1 FROM \\"table\\") OR EXISTS (\\n  SELECT 1 FROM pg_attribute a JOIN \\"table\\" t ON a.attrelid = t.oid\\n  WHERE a.attname = $3 AND NOT a.attisdropped\\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\\n) AS \\"result\\"", "params": ["prisma", "marker", "contract_json", "jsonb", false], "description": "Table \\"prisma\\".\\"marker\\" must have column \\"contract_json\\" of type jsonb, nullable. Prisma moves the rows of this table only in the form the release candidates of Prisma 8 created it in, and leaves a table in another form as it is."}, {"sql": "WITH \\"table\\" AS (\\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\\n  WHERE n.nspname = $1 AND c.relname = $2\\n)\\nSELECT NOT EXISTS (SELECT 1 FROM \\"table\\") OR EXISTS (\\n  SELECT 1 FROM pg_attribute a JOIN \\"table\\" t ON a.attrelid = t.oid\\n  WHERE a.attname = $3 AND NOT a.attisdropped\\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\\n) AS \\"result\\"", "params": ["prisma", "marker", "canonical_version", "integer", false], "description": "Table \\"prisma\\".\\"marker\\" must have column \\"canonical_version\\" of type integer, nullable. Prisma moves the rows of this table only in the form the release candidates of Prisma 8 created it in, and leaves a table in another form as it is."}, {"sql": "WITH \\"table\\" AS (\\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\\n  WHERE n.nspname = $1 AND c.relname = $2\\n)\\nSELECT NOT EXISTS (SELECT 1 FROM \\"table\\") OR EXISTS (\\n  SELECT 1 FROM pg_attribute a JOIN \\"table\\" t ON a.attrelid = t.oid\\n  WHERE a.attname = $3 AND NOT a.attisdropped\\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\\n) AS \\"result\\"", "params": ["prisma", "marker", "updated_at", "timestamp with time zone", true], "description": "Table \\"prisma\\".\\"marker\\" must have column \\"updated_at\\" of type timestamp with time zone, NOT NULL. Prisma moves the rows of this table only in the form the release candidates of Prisma 8 created it in, and leaves a table in another form as it is."}, {"sql": "WITH \\"table\\" AS (\\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\\n  WHERE n.nspname = $1 AND c.relname = $2\\n)\\nSELECT NOT EXISTS (SELECT 1 FROM \\"table\\") OR EXISTS (\\n  SELECT 1 FROM pg_attribute a JOIN \\"table\\" t ON a.attrelid = t.oid\\n  WHERE a.attname = $3 AND NOT a.attisdropped\\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\\n) AS \\"result\\"", "params": ["prisma", "marker", "app_tag", "text", false], "description": "Table \\"prisma\\".\\"marker\\" must have column \\"app_tag\\" of type text, nullable. Prisma moves the rows of this table only in the form the release candidates of Prisma 8 created it in, and leaves a table in another form as it is."}, {"sql": "WITH \\"table\\" AS (\\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\\n  WHERE n.nspname = $1 AND c.relname = $2\\n)\\nSELECT NOT EXISTS (SELECT 1 FROM \\"table\\") OR EXISTS (\\n  SELECT 1 FROM pg_attribute a JOIN \\"table\\" t ON a.attrelid = t.oid\\n  WHERE a.attname = $3 AND NOT a.attisdropped\\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\\n) AS \\"result\\"", "params": ["prisma", "marker", "meta", "jsonb", true], "description": "Table \\"prisma\\".\\"marker\\" must have column \\"meta\\" of type jsonb, NOT NULL. Prisma moves the rows of this table only in the form the release candidates of Prisma 8 created it in, and leaves a table in another form as it is."}, {"sql": "WITH \\"table\\" AS (\\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\\n  WHERE n.nspname = $1 AND c.relname = $2\\n)\\nSELECT NOT EXISTS (SELECT 1 FROM \\"table\\") OR EXISTS (\\n  SELECT 1 FROM pg_attribute a JOIN \\"table\\" t ON a.attrelid = t.oid\\n  WHERE a.attname = $3 AND NOT a.attisdropped\\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\\n) AS \\"result\\"", "params": ["prisma", "marker", "invariants", "text[]", true], "description": "Table \\"prisma\\".\\"marker\\" must have column \\"invariants\\" of type text[], NOT NULL. Prisma moves the rows of this table only in the form the release candidates of Prisma 8 created it in, and leaves a table in another form as it is."}], "postcheck": [], "operationClass": "additive"}, {"id": "_prisma.check-columns.signatures", "label": "Check the columns of table \\"prisma\\".\\"signatures\\"", "target": {"id": "postgres", "details": {"name": "signatures", "schema": "prisma", "objectType": "table"}}, "execute": [], "precheck": [{"sql": "WITH \\"table\\" AS (\\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\\n  WHERE n.nspname = $1 AND c.relname = $2\\n)\\nSELECT NOT EXISTS (SELECT 1 FROM \\"table\\") OR EXISTS (\\n  SELECT 1 FROM pg_attribute a JOIN \\"table\\" t ON a.attrelid = t.oid\\n  WHERE a.attname = $3 AND NOT a.attisdropped\\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\\n) AS \\"result\\"", "params": ["prisma", "signatures", "space", "text", true], "description": "Table \\"prisma\\".\\"signatures\\" must have column \\"space\\" of type text, NOT NULL. This release of Prisma reads and writes this table only in the form it creates."}, {"sql": "WITH \\"table\\" AS (\\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\\n  WHERE n.nspname = $1 AND c.relname = $2\\n)\\nSELECT NOT EXISTS (SELECT 1 FROM \\"table\\") OR EXISTS (\\n  SELECT 1 FROM pg_attribute a JOIN \\"table\\" t ON a.attrelid = t.oid\\n  WHERE a.attname = $3 AND NOT a.attisdropped\\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\\n) AS \\"result\\"", "params": ["prisma", "signatures", "core_hash", "text", true], "description": "Table \\"prisma\\".\\"signatures\\" must have column \\"core_hash\\" of type text, NOT NULL. This release of Prisma reads and writes this table only in the form it creates."}, {"sql": "WITH \\"table\\" AS (\\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\\n  WHERE n.nspname = $1 AND c.relname = $2\\n)\\nSELECT NOT EXISTS (SELECT 1 FROM \\"table\\") OR EXISTS (\\n  SELECT 1 FROM pg_attribute a JOIN \\"table\\" t ON a.attrelid = t.oid\\n  WHERE a.attname = $3 AND NOT a.attisdropped\\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\\n) AS \\"result\\"", "params": ["prisma", "signatures", "profile_hash", "text", true], "description": "Table \\"prisma\\".\\"signatures\\" must have column \\"profile_hash\\" of type text, NOT NULL. This release of Prisma reads and writes this table only in the form it creates."}, {"sql": "WITH \\"table\\" AS (\\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\\n  WHERE n.nspname = $1 AND c.relname = $2\\n)\\nSELECT NOT EXISTS (SELECT 1 FROM \\"table\\") OR EXISTS (\\n  SELECT 1 FROM pg_attribute a JOIN \\"table\\" t ON a.attrelid = t.oid\\n  WHERE a.attname = $3 AND NOT a.attisdropped\\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\\n) AS \\"result\\"", "params": ["prisma", "signatures", "invariants", "text[]", true], "description": "Table \\"prisma\\".\\"signatures\\" must have column \\"invariants\\" of type text[], NOT NULL. This release of Prisma reads and writes this table only in the form it creates."}, {"sql": "WITH \\"table\\" AS (\\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\\n  WHERE n.nspname = $1 AND c.relname = $2\\n)\\nSELECT NOT EXISTS (SELECT 1 FROM \\"table\\") OR EXISTS (\\n  SELECT 1 FROM pg_attribute a JOIN \\"table\\" t ON a.attrelid = t.oid\\n  WHERE a.attname = $3 AND NOT a.attisdropped\\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\\n) AS \\"result\\"", "params": ["prisma", "signatures", "signed_at", "timestamp with time zone", true], "description": "Table \\"prisma\\".\\"signatures\\" must have column \\"signed_at\\" of type timestamp with time zone, NOT NULL. This release of Prisma reads and writes this table only in the form it creates."}], "postcheck": [], "operationClass": "additive"}, {"id": "_prisma.check-columns.config", "label": "Check the columns of table \\"prisma\\".\\"config\\"", "target": {"id": "postgres", "details": {"name": "config", "schema": "prisma", "objectType": "table"}}, "execute": [], "precheck": [{"sql": "WITH \\"table\\" AS (\\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\\n  WHERE n.nspname = $1 AND c.relname = $2\\n)\\nSELECT NOT EXISTS (SELECT 1 FROM \\"table\\") OR EXISTS (\\n  SELECT 1 FROM pg_attribute a JOIN \\"table\\" t ON a.attrelid = t.oid\\n  WHERE a.attname = $3 AND NOT a.attisdropped\\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\\n) AS \\"result\\"", "params": ["prisma", "config", "id", "boolean", true], "description": "Table \\"prisma\\".\\"config\\" must have column \\"id\\" of type boolean, NOT NULL. This release of Prisma reads and writes this table only in the form it creates."}, {"sql": "WITH \\"table\\" AS (\\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\\n  WHERE n.nspname = $1 AND c.relname = $2\\n)\\nSELECT NOT EXISTS (SELECT 1 FROM \\"table\\") OR EXISTS (\\n  SELECT 1 FROM pg_attribute a JOIN \\"table\\" t ON a.attrelid = t.oid\\n  WHERE a.attname = $3 AND NOT a.attisdropped\\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\\n) AS \\"result\\"", "params": ["prisma", "config", "policies", "jsonb", true], "description": "Table \\"prisma\\".\\"config\\" must have column \\"policies\\" of type jsonb, NOT NULL. This release of Prisma reads and writes this table only in the form it creates."}], "postcheck": [], "operationClass": "additive"}, {"id": "_prisma.check-columns.ledger", "label": "Check the columns of table \\"prisma\\".\\"ledger\\"", "target": {"id": "postgres", "details": {"name": "ledger", "schema": "prisma", "objectType": "table"}}, "execute": [], "precheck": [{"sql": "WITH \\"table\\" AS (\\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\\n  WHERE n.nspname = $1 AND c.relname = $2\\n)\\nSELECT NOT EXISTS (SELECT 1 FROM \\"table\\") OR EXISTS (\\n  SELECT 1 FROM pg_attribute a JOIN \\"table\\" t ON a.attrelid = t.oid\\n  WHERE a.attname = $3 AND NOT a.attisdropped\\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\\n) AS \\"result\\"", "params": ["prisma", "ledger", "id", "bigint", true], "description": "Table \\"prisma\\".\\"ledger\\" must have column \\"id\\" of type bigint, NOT NULL. This release of Prisma reads and writes this table only in the form it creates."}, {"sql": "WITH \\"table\\" AS (\\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\\n  WHERE n.nspname = $1 AND c.relname = $2\\n)\\nSELECT NOT EXISTS (SELECT 1 FROM \\"table\\") OR EXISTS (\\n  SELECT 1 FROM pg_attribute a JOIN \\"table\\" t ON a.attrelid = t.oid\\n  WHERE a.attname = $3 AND NOT a.attisdropped\\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\\n) AS \\"result\\"", "params": ["prisma", "ledger", "created_at", "timestamp with time zone", true], "description": "Table \\"prisma\\".\\"ledger\\" must have column \\"created_at\\" of type timestamp with time zone, NOT NULL. This release of Prisma reads and writes this table only in the form it creates."}, {"sql": "WITH \\"table\\" AS (\\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\\n  WHERE n.nspname = $1 AND c.relname = $2\\n)\\nSELECT NOT EXISTS (SELECT 1 FROM \\"table\\") OR EXISTS (\\n  SELECT 1 FROM pg_attribute a JOIN \\"table\\" t ON a.attrelid = t.oid\\n  WHERE a.attname = $3 AND NOT a.attisdropped\\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\\n) AS \\"result\\"", "params": ["prisma", "ledger", "space", "text", true], "description": "Table \\"prisma\\".\\"ledger\\" must have column \\"space\\" of type text, NOT NULL. This release of Prisma reads and writes this table only in the form it creates."}, {"sql": "WITH \\"table\\" AS (\\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\\n  WHERE n.nspname = $1 AND c.relname = $2\\n)\\nSELECT NOT EXISTS (SELECT 1 FROM \\"table\\") OR EXISTS (\\n  SELECT 1 FROM pg_attribute a JOIN \\"table\\" t ON a.attrelid = t.oid\\n  WHERE a.attname = $3 AND NOT a.attisdropped\\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\\n) AS \\"result\\"", "params": ["prisma", "ledger", "migration_name", "text", true], "description": "Table \\"prisma\\".\\"ledger\\" must have column \\"migration_name\\" of type text, NOT NULL. This release of Prisma reads and writes this table only in the form it creates."}, {"sql": "WITH \\"table\\" AS (\\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\\n  WHERE n.nspname = $1 AND c.relname = $2\\n)\\nSELECT NOT EXISTS (SELECT 1 FROM \\"table\\") OR EXISTS (\\n  SELECT 1 FROM pg_attribute a JOIN \\"table\\" t ON a.attrelid = t.oid\\n  WHERE a.attname = $3 AND NOT a.attisdropped\\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\\n) AS \\"result\\"", "params": ["prisma", "ledger", "migration_hash", "text", true], "description": "Table \\"prisma\\".\\"ledger\\" must have column \\"migration_hash\\" of type text, NOT NULL. This release of Prisma reads and writes this table only in the form it creates."}, {"sql": "WITH \\"table\\" AS (\\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\\n  WHERE n.nspname = $1 AND c.relname = $2\\n)\\nSELECT NOT EXISTS (SELECT 1 FROM \\"table\\") OR EXISTS (\\n  SELECT 1 FROM pg_attribute a JOIN \\"table\\" t ON a.attrelid = t.oid\\n  WHERE a.attname = $3 AND NOT a.attisdropped\\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\\n) AS \\"result\\"", "params": ["prisma", "ledger", "origin_core_hash", "text", false], "description": "Table \\"prisma\\".\\"ledger\\" must have column \\"origin_core_hash\\" of type text, nullable. This release of Prisma reads and writes this table only in the form it creates."}, {"sql": "WITH \\"table\\" AS (\\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\\n  WHERE n.nspname = $1 AND c.relname = $2\\n)\\nSELECT NOT EXISTS (SELECT 1 FROM \\"table\\") OR EXISTS (\\n  SELECT 1 FROM pg_attribute a JOIN \\"table\\" t ON a.attrelid = t.oid\\n  WHERE a.attname = $3 AND NOT a.attisdropped\\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\\n) AS \\"result\\"", "params": ["prisma", "ledger", "origin_profile_hash", "text", false], "description": "Table \\"prisma\\".\\"ledger\\" must have column \\"origin_profile_hash\\" of type text, nullable. This release of Prisma reads and writes this table only in the form it creates."}, {"sql": "WITH \\"table\\" AS (\\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\\n  WHERE n.nspname = $1 AND c.relname = $2\\n)\\nSELECT NOT EXISTS (SELECT 1 FROM \\"table\\") OR EXISTS (\\n  SELECT 1 FROM pg_attribute a JOIN \\"table\\" t ON a.attrelid = t.oid\\n  WHERE a.attname = $3 AND NOT a.attisdropped\\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\\n) AS \\"result\\"", "params": ["prisma", "ledger", "destination_core_hash", "text", true], "description": "Table \\"prisma\\".\\"ledger\\" must have column \\"destination_core_hash\\" of type text, NOT NULL. This release of Prisma reads and writes this table only in the form it creates."}, {"sql": "WITH \\"table\\" AS (\\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\\n  WHERE n.nspname = $1 AND c.relname = $2\\n)\\nSELECT NOT EXISTS (SELECT 1 FROM \\"table\\") OR EXISTS (\\n  SELECT 1 FROM pg_attribute a JOIN \\"table\\" t ON a.attrelid = t.oid\\n  WHERE a.attname = $3 AND NOT a.attisdropped\\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\\n) AS \\"result\\"", "params": ["prisma", "ledger", "destination_profile_hash", "text", false], "description": "Table \\"prisma\\".\\"ledger\\" must have column \\"destination_profile_hash\\" of type text, nullable. This release of Prisma reads and writes this table only in the form it creates."}, {"sql": "WITH \\"table\\" AS (\\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\\n  WHERE n.nspname = $1 AND c.relname = $2\\n)\\nSELECT NOT EXISTS (SELECT 1 FROM \\"table\\") OR EXISTS (\\n  SELECT 1 FROM pg_attribute a JOIN \\"table\\" t ON a.attrelid = t.oid\\n  WHERE a.attname = $3 AND NOT a.attisdropped\\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\\n) AS \\"result\\"", "params": ["prisma", "ledger", "operations", "jsonb", true], "description": "Table \\"prisma\\".\\"ledger\\" must have column \\"operations\\" of type jsonb, NOT NULL. This release of Prisma reads and writes this table only in the form it creates."}], "postcheck": [], "operationClass": "additive"}, {"id": "_prisma.check-columns.contract", "label": "Check the columns of table \\"prisma\\".\\"contract\\"", "target": {"id": "postgres", "details": {"name": "contract", "schema": "prisma", "objectType": "table"}}, "execute": [], "precheck": [{"sql": "WITH \\"table\\" AS (\\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\\n  WHERE n.nspname = $1 AND c.relname = $2\\n)\\nSELECT NOT EXISTS (SELECT 1 FROM \\"table\\") OR EXISTS (\\n  SELECT 1 FROM pg_attribute a JOIN \\"table\\" t ON a.attrelid = t.oid\\n  WHERE a.attname = $3 AND NOT a.attisdropped\\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\\n) AS \\"result\\"", "params": ["prisma", "contract", "core_hash", "text", true], "description": "Table \\"prisma\\".\\"contract\\" must have column \\"core_hash\\" of type text, NOT NULL. This release of Prisma reads and writes this table only in the form it creates."}, {"sql": "WITH \\"table\\" AS (\\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\\n  WHERE n.nspname = $1 AND c.relname = $2\\n)\\nSELECT NOT EXISTS (SELECT 1 FROM \\"table\\") OR EXISTS (\\n  SELECT 1 FROM pg_attribute a JOIN \\"table\\" t ON a.attrelid = t.oid\\n  WHERE a.attname = $3 AND NOT a.attisdropped\\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\\n) AS \\"result\\"", "params": ["prisma", "contract", "created_at", "timestamp with time zone", true], "description": "Table \\"prisma\\".\\"contract\\" must have column \\"created_at\\" of type timestamp with time zone, NOT NULL. This release of Prisma reads and writes this table only in the form it creates."}, {"sql": "WITH \\"table\\" AS (\\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\\n  WHERE n.nspname = $1 AND c.relname = $2\\n)\\nSELECT NOT EXISTS (SELECT 1 FROM \\"table\\") OR EXISTS (\\n  SELECT 1 FROM pg_attribute a JOIN \\"table\\" t ON a.attrelid = t.oid\\n  WHERE a.attname = $3 AND NOT a.attisdropped\\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\\n) AS \\"result\\"", "params": ["prisma", "contract", "contract_json", "jsonb", true], "description": "Table \\"prisma\\".\\"contract\\" must have column \\"contract_json\\" of type jsonb, NOT NULL. This release of Prisma reads and writes this table only in the form it creates."}], "postcheck": [], "operationClass": "additive"}, {"id": "_prisma.move-marker", "meta": {"runner": {"reason": "postcheck_pre_satisfied", "skipped": true}}, "label": "Move table \\"prisma\\".\\"marker\\" into \\"prisma\\".\\"signatures\\" and \\"prisma\\".\\"config\\"", "target": {"id": "postgres", "details": {"name": "marker", "schema": "prisma", "objectType": "table"}}, "execute": [], "precheck": [], "postcheck": [{"sql": "SELECT to_regclass($1) IS NULL AS \\"result\\"", "params": ["\\"prisma\\".\\"marker\\""], "description": "Table \\"prisma\\".\\"marker\\" must no longer exist once its rows are moved into \\"prisma\\".\\"signatures\\" and \\"prisma\\".\\"config\\"."}], "operationClass": "data"}]
+2	2026-12-17 15:48:40.271137+00	app		110829a1c18b4825755fde8532a88fdded9a518611c99c123340247ccecbe5bb		\N	110829a1c18b4825755fde8532a88fdded9a518611c99c123340247ccecbe5bb	\N	[{"id": "table.Category", "label": "Create table \\"Category\\"", "target": {"id": "postgres", "details": {"name": "Category", "schema": "public", "objectType": "table"}}, "execute": [{"sql": "CREATE TABLE \\"public\\".\\"Category\\" (\\n  \\"id\\" SERIAL NOT NULL,\\n  \\"name\\" text NOT NULL,\\n  PRIMARY KEY (\\"id\\")\\n)", "params": [], "description": "create table \\"Category\\""}], "summary": "Creates table \\"Category\\"", "precheck": [{"sql": "SELECT (to_regclass($1)) IS NULL AS \\"result\\"", "params": ["\\"public\\".\\"Category\\""], "description": "ensure table \\"Category\\" does not exist", "expectation": {"object": "table \\"Category\\"", "expects": "absent"}}], "postcheck": [{"sql": "SELECT EXISTS (SELECT 1 AS \\"one\\" FROM \\"pg_class\\" AS \\"c\\" WHERE (\\"c\\".\\"oid\\" = to_regclass($1) AND (\\"c\\".\\"relkind\\" = $2 OR \\"c\\".\\"relkind\\" = $3))) AS \\"result\\"", "params": ["\\"public\\".\\"Category\\"", "r", "p"], "description": "verify table \\"Category\\" exists", "expectation": {"object": "table \\"Category\\"", "expects": "present"}}], "operationClass": "additive"}, {"id": "table.Order", "label": "Create table \\"Order\\"", "target": {"id": "postgres", "details": {"name": "Order", "schema": "public", "objectType": "table"}}, "execute": [{"sql": "CREATE TABLE \\"public\\".\\"Order\\" (\\n  \\"created_at\\" timestamptz(3) DEFAULT (now()) NOT NULL,\\n  \\"customer_name\\" text NOT NULL,\\n  \\"customer_phone\\" text NOT NULL,\\n  \\"id\\" SERIAL NOT NULL,\\n  \\"payment_method\\" text NOT NULL,\\n  \\"shipping_address\\" text NOT NULL,\\n  \\"status\\" text DEFAULT 'pending' NOT NULL,\\n  \\"total_price\\" numeric(10,2) NOT NULL,\\n  PRIMARY KEY (\\"id\\")\\n)", "params": [], "description": "create table \\"Order\\""}], "summary": "Creates table \\"Order\\"", "precheck": [{"sql": "SELECT (to_regclass($1)) IS NULL AS \\"result\\"", "params": ["\\"public\\".\\"Order\\""], "description": "ensure table \\"Order\\" does not exist", "expectation": {"object": "table \\"Order\\"", "expects": "absent"}}], "postcheck": [{"sql": "SELECT EXISTS (SELECT 1 AS \\"one\\" FROM \\"pg_class\\" AS \\"c\\" WHERE (\\"c\\".\\"oid\\" = to_regclass($1) AND (\\"c\\".\\"relkind\\" = $2 OR \\"c\\".\\"relkind\\" = $3))) AS \\"result\\"", "params": ["\\"public\\".\\"Order\\"", "r", "p"], "description": "verify table \\"Order\\" exists", "expectation": {"object": "table \\"Order\\"", "expects": "present"}}], "operationClass": "additive"}, {"id": "table.OrderItem", "label": "Create table \\"OrderItem\\"", "target": {"id": "postgres", "details": {"name": "OrderItem", "schema": "public", "objectType": "table"}}, "execute": [{"sql": "CREATE TABLE \\"public\\".\\"OrderItem\\" (\\n  \\"discount\\" numeric(10,2) DEFAULT '0.00'::numeric(10,2) NOT NULL,\\n  \\"id\\" SERIAL NOT NULL,\\n  \\"order_id\\" int4 NOT NULL,\\n  \\"price\\" numeric(10,2) NOT NULL,\\n  \\"product_id\\" int4 NOT NULL,\\n  \\"product_name\\" text NOT NULL,\\n  \\"quantity\\" int4 NOT NULL,\\n  \\"total\\" numeric(10,2) NOT NULL,\\n  PRIMARY KEY (\\"id\\")\\n)", "params": [], "description": "create table \\"OrderItem\\""}], "summary": "Creates table \\"OrderItem\\"", "precheck": [{"sql": "SELECT (to_regclass($1)) IS NULL AS \\"result\\"", "params": ["\\"public\\".\\"OrderItem\\""], "description": "ensure table \\"OrderItem\\" does not exist", "expectation": {"object": "table \\"OrderItem\\"", "expects": "absent"}}], "postcheck": [{"sql": "SELECT EXISTS (SELECT 1 AS \\"one\\" FROM \\"pg_class\\" AS \\"c\\" WHERE (\\"c\\".\\"oid\\" = to_regclass($1) AND (\\"c\\".\\"relkind\\" = $2 OR \\"c\\".\\"relkind\\" = $3))) AS \\"result\\"", "params": ["\\"public\\".\\"OrderItem\\"", "r", "p"], "description": "verify table \\"OrderItem\\" exists", "expectation": {"object": "table \\"OrderItem\\"", "expects": "present"}}], "operationClass": "additive"}, {"id": "table.Product", "label": "Create table \\"Product\\"", "target": {"id": "postgres", "details": {"name": "Product", "schema": "public", "objectType": "table"}}, "execute": [{"sql": "CREATE TABLE \\"public\\".\\"Product\\" (\\n  \\"category_id\\" int4 NOT NULL,\\n  \\"created_at\\" timestamptz(3) DEFAULT (now()) NOT NULL,\\n  \\"description\\" text,\\n  \\"id\\" SERIAL NOT NULL,\\n  \\"image_url\\" text,\\n  \\"name\\" text NOT NULL,\\n  \\"price\\" numeric(10,2) NOT NULL,\\n  \\"stock_quantity\\" int4 DEFAULT 0 NOT NULL,\\n  PRIMARY KEY (\\"id\\")\\n)", "params": [], "description": "create table \\"Product\\""}], "summary": "Creates table \\"Product\\"", "precheck": [{"sql": "SELECT (to_regclass($1)) IS NULL AS \\"result\\"", "params": ["\\"public\\".\\"Product\\""], "description": "ensure table \\"Product\\" does not exist", "expectation": {"object": "table \\"Product\\"", "expects": "absent"}}], "postcheck": [{"sql": "SELECT EXISTS (SELECT 1 AS \\"one\\" FROM \\"pg_class\\" AS \\"c\\" WHERE (\\"c\\".\\"oid\\" = to_regclass($1) AND (\\"c\\".\\"relkind\\" = $2 OR \\"c\\".\\"relkind\\" = $3))) AS \\"result\\"", "params": ["\\"public\\".\\"Product\\"", "r", "p"], "description": "verify table \\"Product\\" exists", "expectation": {"object": "table \\"Product\\"", "expects": "present"}}], "operationClass": "additive"}, {"id": "table.ShopSetting", "label": "Create table \\"ShopSetting\\"", "target": {"id": "postgres", "details": {"name": "ShopSetting", "schema": "public", "objectType": "table"}}, "execute": [{"sql": "CREATE TABLE \\"public\\".\\"ShopSetting\\" (\\n  \\"id\\" SERIAL NOT NULL,\\n  \\"qr_code_url\\" text NOT NULL,\\n  \\"updated_at\\" timestamptz(3) NOT NULL,\\n  PRIMARY KEY (\\"id\\")\\n)", "params": [], "description": "create table \\"ShopSetting\\""}], "summary": "Creates table \\"ShopSetting\\"", "precheck": [{"sql": "SELECT (to_regclass($1)) IS NULL AS \\"result\\"", "params": ["\\"public\\".\\"ShopSetting\\""], "description": "ensure table \\"ShopSetting\\" does not exist", "expectation": {"object": "table \\"ShopSetting\\"", "expects": "absent"}}], "postcheck": [{"sql": "SELECT EXISTS (SELECT 1 AS \\"one\\" FROM \\"pg_class\\" AS \\"c\\" WHERE (\\"c\\".\\"oid\\" = to_regclass($1) AND (\\"c\\".\\"relkind\\" = $2 OR \\"c\\".\\"relkind\\" = $3))) AS \\"result\\"", "params": ["\\"public\\".\\"ShopSetting\\"", "r", "p"], "description": "verify table \\"ShopSetting\\" exists", "expectation": {"object": "table \\"ShopSetting\\"", "expects": "present"}}], "operationClass": "additive"}, {"id": "unique.Category.Category_name_key", "label": "Add unique constraint on \\"Category\\" (name)", "target": {"id": "postgres", "details": {"name": "Category_name_key", "table": "Category", "schema": "public", "objectType": "unique"}}, "execute": [{"sql": "ALTER TABLE \\"public\\".\\"Category\\" ADD CONSTRAINT \\"Category_name_key\\" UNIQUE (\\"name\\")", "description": "add unique constraint \\"Category_name_key\\""}], "precheck": [{"sql": "SELECT NOT EXISTS (SELECT 1 AS \\"one\\" FROM \\"pg_constraint\\" AS \\"c\\" INNER JOIN \\"pg_namespace\\" AS \\"n\\" ON \\"n\\".\\"oid\\" = \\"c\\".\\"connamespace\\" WHERE (\\"c\\".\\"conname\\" = $1 AND \\"n\\".\\"nspname\\" = $2 AND \\"c\\".\\"conrelid\\" = to_regclass($3))) AS \\"result\\"", "params": ["Category_name_key", "public", "\\"public\\".\\"Category\\""], "description": "ensure constraint \\"Category_name_key\\" does not exist", "expectation": {"object": "constraint \\"Category_name_key\\" on \\"Category\\"", "expects": "absent"}}], "postcheck": [{"sql": "SELECT EXISTS (SELECT 1 AS \\"one\\" FROM \\"pg_constraint\\" AS \\"c\\" INNER JOIN \\"pg_namespace\\" AS \\"n\\" ON \\"n\\".\\"oid\\" = \\"c\\".\\"connamespace\\" WHERE (\\"c\\".\\"conname\\" = $1 AND \\"n\\".\\"nspname\\" = $2 AND \\"c\\".\\"conrelid\\" = to_regclass($3) AND \\"c\\".\\"contype\\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\\"c\\".\\"conkey\\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \\"c\\".\\"conrelid\\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \\"result\\"", "params": ["Category_name_key", "public", "\\"public\\".\\"Category\\"", "u", "[\\"name\\"]"], "description": "verify unique constraint \\"Category_name_key\\" exists on (name)"}], "operationClass": "additive"}, {"id": "index.OrderItem.OrderItem_order_id_idx_39ad19ad", "label": "Create index \\"OrderItem_order_id_idx_39ad19ad\\" on \\"OrderItem\\"", "target": {"id": "postgres", "details": {"name": "OrderItem_order_id_idx_39ad19ad", "table": "OrderItem", "schema": "public", "objectType": "index"}}, "execute": [{"sql": "CREATE INDEX \\"OrderItem_order_id_idx_39ad19ad\\" ON \\"public\\".\\"OrderItem\\" (\\"order_id\\")", "params": [], "description": "create index \\"OrderItem_order_id_idx_39ad19ad\\""}], "precheck": [{"sql": "SELECT (to_regclass($1)) IS NULL AS \\"result\\"", "params": ["\\"public\\".\\"OrderItem_order_id_idx_39ad19ad\\""], "description": "ensure index \\"OrderItem_order_id_idx_39ad19ad\\" does not exist", "expectation": {"object": "index \\"OrderItem_order_id_idx_39ad19ad\\"", "expects": "absent"}}], "postcheck": [{"sql": "SELECT EXISTS (SELECT 1 AS \\"one\\" FROM \\"pg_class\\" AS \\"c\\" INNER JOIN \\"pg_index\\" AS \\"i\\" ON \\"i\\".\\"indexrelid\\" = \\"c\\".\\"oid\\" INNER JOIN \\"pg_am\\" AS \\"m\\" ON \\"m\\".\\"oid\\" = \\"c\\".\\"relam\\" WHERE (\\"c\\".\\"oid\\" = to_regclass($1) AND (\\"c\\".\\"relkind\\" = $2 OR \\"c\\".\\"relkind\\" = $3) AND \\"i\\".\\"indrelid\\" = to_regclass($4) AND NOT (\\"i\\".\\"indisunique\\") AND \\"m\\".\\"amname\\" = $5 AND (\\"i\\".\\"indexprs\\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\\"i\\".\\"indkey\\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \\"i\\".\\"indrelid\\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \\"i\\".\\"indpred\\" IS NULL)) AS \\"result\\"", "params": ["\\"public\\".\\"OrderItem_order_id_idx_39ad19ad\\"", "i", "I", "\\"public\\".\\"OrderItem\\"", "btree", "[\\"order_id\\"]"], "description": "verify index \\"OrderItem_order_id_idx_39ad19ad\\" exists on \\"OrderItem\\" with the planned definition"}], "operationClass": "additive"}, {"id": "index.OrderItem.OrderItem_product_id_idx_22a2b7d2", "label": "Create index \\"OrderItem_product_id_idx_22a2b7d2\\" on \\"OrderItem\\"", "target": {"id": "postgres", "details": {"name": "OrderItem_product_id_idx_22a2b7d2", "table": "OrderItem", "schema": "public", "objectType": "index"}}, "execute": [{"sql": "CREATE INDEX \\"OrderItem_product_id_idx_22a2b7d2\\" ON \\"public\\".\\"OrderItem\\" (\\"product_id\\")", "params": [], "description": "create index \\"OrderItem_product_id_idx_22a2b7d2\\""}], "precheck": [{"sql": "SELECT (to_regclass($1)) IS NULL AS \\"result\\"", "params": ["\\"public\\".\\"OrderItem_product_id_idx_22a2b7d2\\""], "description": "ensure index \\"OrderItem_product_id_idx_22a2b7d2\\" does not exist", "expectation": {"object": "index \\"OrderItem_product_id_idx_22a2b7d2\\"", "expects": "absent"}}], "postcheck": [{"sql": "SELECT EXISTS (SELECT 1 AS \\"one\\" FROM \\"pg_class\\" AS \\"c\\" INNER JOIN \\"pg_index\\" AS \\"i\\" ON \\"i\\".\\"indexrelid\\" = \\"c\\".\\"oid\\" INNER JOIN \\"pg_am\\" AS \\"m\\" ON \\"m\\".\\"oid\\" = \\"c\\".\\"relam\\" WHERE (\\"c\\".\\"oid\\" = to_regclass($1) AND (\\"c\\".\\"relkind\\" = $2 OR \\"c\\".\\"relkind\\" = $3) AND \\"i\\".\\"indrelid\\" = to_regclass($4) AND NOT (\\"i\\".\\"indisunique\\") AND \\"m\\".\\"amname\\" = $5 AND (\\"i\\".\\"indexprs\\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\\"i\\".\\"indkey\\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \\"i\\".\\"indrelid\\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \\"i\\".\\"indpred\\" IS NULL)) AS \\"result\\"", "params": ["\\"public\\".\\"OrderItem_product_id_idx_22a2b7d2\\"", "i", "I", "\\"public\\".\\"OrderItem\\"", "btree", "[\\"product_id\\"]"], "description": "verify index \\"OrderItem_product_id_idx_22a2b7d2\\" exists on \\"OrderItem\\" with the planned definition"}], "operationClass": "additive"}, {"id": "index.Product.Product_category_id_idx_da7213d4", "label": "Create index \\"Product_category_id_idx_da7213d4\\" on \\"Product\\"", "target": {"id": "postgres", "details": {"name": "Product_category_id_idx_da7213d4", "table": "Product", "schema": "public", "objectType": "index"}}, "execute": [{"sql": "CREATE INDEX \\"Product_category_id_idx_da7213d4\\" ON \\"public\\".\\"Product\\" (\\"category_id\\")", "params": [], "description": "create index \\"Product_category_id_idx_da7213d4\\""}], "precheck": [{"sql": "SELECT (to_regclass($1)) IS NULL AS \\"result\\"", "params": ["\\"public\\".\\"Product_category_id_idx_da7213d4\\""], "description": "ensure index \\"Product_category_id_idx_da7213d4\\" does not exist", "expectation": {"object": "index \\"Product_category_id_idx_da7213d4\\"", "expects": "absent"}}], "postcheck": [{"sql": "SELECT EXISTS (SELECT 1 AS \\"one\\" FROM \\"pg_class\\" AS \\"c\\" INNER JOIN \\"pg_index\\" AS \\"i\\" ON \\"i\\".\\"indexrelid\\" = \\"c\\".\\"oid\\" INNER JOIN \\"pg_am\\" AS \\"m\\" ON \\"m\\".\\"oid\\" = \\"c\\".\\"relam\\" WHERE (\\"c\\".\\"oid\\" = to_regclass($1) AND (\\"c\\".\\"relkind\\" = $2 OR \\"c\\".\\"relkind\\" = $3) AND \\"i\\".\\"indrelid\\" = to_regclass($4) AND NOT (\\"i\\".\\"indisunique\\") AND \\"m\\".\\"amname\\" = $5 AND (\\"i\\".\\"indexprs\\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\\"i\\".\\"indkey\\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \\"i\\".\\"indrelid\\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \\"i\\".\\"indpred\\" IS NULL)) AS \\"result\\"", "params": ["\\"public\\".\\"Product_category_id_idx_da7213d4\\"", "i", "I", "\\"public\\".\\"Product\\"", "btree", "[\\"category_id\\"]"], "description": "verify index \\"Product_category_id_idx_da7213d4\\" exists on \\"Product\\" with the planned definition"}], "operationClass": "additive"}, {"id": "foreignKey.OrderItem.OrderItem_order_id_fkey", "label": "Add foreign key \\"OrderItem_order_id_fkey\\" on \\"OrderItem\\"", "target": {"id": "postgres", "details": {"name": "OrderItem_order_id_fkey", "table": "OrderItem", "schema": "public", "objectType": "foreignKey"}}, "execute": [{"sql": "ALTER TABLE \\"public\\".\\"OrderItem\\"\\nADD CONSTRAINT \\"OrderItem_order_id_fkey\\"\\nFOREIGN KEY (\\"order_id\\")\\nREFERENCES \\"public\\".\\"Order\\" (\\"id\\")", "description": "add FK \\"OrderItem_order_id_fkey\\""}], "precheck": [{"sql": "SELECT NOT EXISTS (SELECT 1 AS \\"one\\" FROM \\"pg_constraint\\" AS \\"c\\" INNER JOIN \\"pg_namespace\\" AS \\"n\\" ON \\"n\\".\\"oid\\" = \\"c\\".\\"connamespace\\" WHERE (\\"c\\".\\"conname\\" = $1 AND \\"n\\".\\"nspname\\" = $2 AND \\"c\\".\\"conrelid\\" = to_regclass($3))) AS \\"result\\"", "params": ["OrderItem_order_id_fkey", "public", "\\"public\\".\\"OrderItem\\""], "description": "ensure FK \\"OrderItem_order_id_fkey\\" does not exist", "expectation": {"object": "FK \\"OrderItem_order_id_fkey\\" on \\"OrderItem\\"", "expects": "absent"}}], "postcheck": [{"sql": "SELECT EXISTS (SELECT 1 AS \\"one\\" FROM \\"pg_constraint\\" AS \\"c\\" INNER JOIN \\"pg_namespace\\" AS \\"n\\" ON \\"n\\".\\"oid\\" = \\"c\\".\\"connamespace\\" WHERE (\\"c\\".\\"conname\\" = $1 AND \\"n\\".\\"nspname\\" = $2 AND \\"c\\".\\"conrelid\\" = to_regclass($3) AND \\"c\\".\\"contype\\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\\"c\\".\\"conkey\\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \\"c\\".\\"conrelid\\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \\"c\\".\\"confrelid\\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\\"c\\".\\"confkey\\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \\"c\\".\\"confrelid\\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \\"c\\".\\"confdeltype\\" = $8 AND \\"c\\".\\"confupdtype\\" = $9)) AS \\"result\\"", "params": ["OrderItem_order_id_fkey", "public", "\\"public\\".\\"OrderItem\\"", "f", "[\\"order_id\\"]", "\\"public\\".\\"Order\\"", "[\\"id\\"]", "a", "a"], "description": "verify FK \\"OrderItem_order_id_fkey\\" exists with the planned columns, referenced table and actions"}], "operationClass": "additive"}, {"id": "foreignKey.OrderItem.OrderItem_product_id_fkey", "label": "Add foreign key \\"OrderItem_product_id_fkey\\" on \\"OrderItem\\"", "target": {"id": "postgres", "details": {"name": "OrderItem_product_id_fkey", "table": "OrderItem", "schema": "public", "objectType": "foreignKey"}}, "execute": [{"sql": "ALTER TABLE \\"public\\".\\"OrderItem\\"\\nADD CONSTRAINT \\"OrderItem_product_id_fkey\\"\\nFOREIGN KEY (\\"product_id\\")\\nREFERENCES \\"public\\".\\"Product\\" (\\"id\\")", "description": "add FK \\"OrderItem_product_id_fkey\\""}], "precheck": [{"sql": "SELECT NOT EXISTS (SELECT 1 AS \\"one\\" FROM \\"pg_constraint\\" AS \\"c\\" INNER JOIN \\"pg_namespace\\" AS \\"n\\" ON \\"n\\".\\"oid\\" = \\"c\\".\\"connamespace\\" WHERE (\\"c\\".\\"conname\\" = $1 AND \\"n\\".\\"nspname\\" = $2 AND \\"c\\".\\"conrelid\\" = to_regclass($3))) AS \\"result\\"", "params": ["OrderItem_product_id_fkey", "public", "\\"public\\".\\"OrderItem\\""], "description": "ensure FK \\"OrderItem_product_id_fkey\\" does not exist", "expectation": {"object": "FK \\"OrderItem_product_id_fkey\\" on \\"OrderItem\\"", "expects": "absent"}}], "postcheck": [{"sql": "SELECT EXISTS (SELECT 1 AS \\"one\\" FROM \\"pg_constraint\\" AS \\"c\\" INNER JOIN \\"pg_namespace\\" AS \\"n\\" ON \\"n\\".\\"oid\\" = \\"c\\".\\"connamespace\\" WHERE (\\"c\\".\\"conname\\" = $1 AND \\"n\\".\\"nspname\\" = $2 AND \\"c\\".\\"conrelid\\" = to_regclass($3) AND \\"c\\".\\"contype\\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\\"c\\".\\"conkey\\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \\"c\\".\\"conrelid\\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \\"c\\".\\"confrelid\\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\\"c\\".\\"confkey\\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \\"c\\".\\"confrelid\\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \\"c\\".\\"confdeltype\\" = $8 AND \\"c\\".\\"confupdtype\\" = $9)) AS \\"result\\"", "params": ["OrderItem_product_id_fkey", "public", "\\"public\\".\\"OrderItem\\"", "f", "[\\"product_id\\"]", "\\"public\\".\\"Product\\"", "[\\"id\\"]", "a", "a"], "description": "verify FK \\"OrderItem_product_id_fkey\\" exists with the planned columns, referenced table and actions"}], "operationClass": "additive"}, {"id": "foreignKey.Product.Product_category_id_fkey", "label": "Add foreign key \\"Product_category_id_fkey\\" on \\"Product\\"", "target": {"id": "postgres", "details": {"name": "Product_category_id_fkey", "table": "Product", "schema": "public", "objectType": "foreignKey"}}, "execute": [{"sql": "ALTER TABLE \\"public\\".\\"Product\\"\\nADD CONSTRAINT \\"Product_category_id_fkey\\"\\nFOREIGN KEY (\\"category_id\\")\\nREFERENCES \\"public\\".\\"Category\\" (\\"id\\")", "description": "add FK \\"Product_category_id_fkey\\""}], "precheck": [{"sql": "SELECT NOT EXISTS (SELECT 1 AS \\"one\\" FROM \\"pg_constraint\\" AS \\"c\\" INNER JOIN \\"pg_namespace\\" AS \\"n\\" ON \\"n\\".\\"oid\\" = \\"c\\".\\"connamespace\\" WHERE (\\"c\\".\\"conname\\" = $1 AND \\"n\\".\\"nspname\\" = $2 AND \\"c\\".\\"conrelid\\" = to_regclass($3))) AS \\"result\\"", "params": ["Product_category_id_fkey", "public", "\\"public\\".\\"Product\\""], "description": "ensure FK \\"Product_category_id_fkey\\" does not exist", "expectation": {"object": "FK \\"Product_category_id_fkey\\" on \\"Product\\"", "expects": "absent"}}], "postcheck": [{"sql": "SELECT EXISTS (SELECT 1 AS \\"one\\" FROM \\"pg_constraint\\" AS \\"c\\" INNER JOIN \\"pg_namespace\\" AS \\"n\\" ON \\"n\\".\\"oid\\" = \\"c\\".\\"connamespace\\" WHERE (\\"c\\".\\"conname\\" = $1 AND \\"n\\".\\"nspname\\" = $2 AND \\"c\\".\\"conrelid\\" = to_regclass($3) AND \\"c\\".\\"contype\\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\\"c\\".\\"conkey\\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \\"c\\".\\"conrelid\\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \\"c\\".\\"confrelid\\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\\"c\\".\\"confkey\\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \\"c\\".\\"confrelid\\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \\"c\\".\\"confdeltype\\" = $8 AND \\"c\\".\\"confupdtype\\" = $9)) AS \\"result\\"", "params": ["Product_category_id_fkey", "public", "\\"public\\".\\"Product\\"", "f", "[\\"category_id\\"]", "\\"public\\".\\"Category\\"", "[\\"id\\"]", "a", "a"], "description": "verify FK \\"Product_category_id_fkey\\" exists with the planned columns, referenced table and actions"}], "operationClass": "additive"}]
+3	2026-12-24 22:01:33.987514+00	app		df7c4055bbaa108e485a3947dbf0d503b0bf37a7bfe50f5797b72d34c56f1e44	df7c4055bbaa108e485a3947dbf0d503b0bf37a7bfe50f5797b72d34c56f1e44	\N	df7c4055bbaa108e485a3947dbf0d503b0bf37a7bfe50f5797b72d34c56f1e44	\N	[]
+\.
+
+
+--
+-- Data for Name: signatures; Type: TABLE DATA; Schema: prisma; Owner: admin
+--
+
+COPY prisma.signatures (space, core_hash, profile_hash, invariants, signed_at) FROM stdin;
+_prisma	a09d73074364119375be59dce815cc2d47ce9c1789ea2fd977d20c6f51735307	9e1fe9908700f7b1d5db6392e0e42a993cfd54ad34843fb7b30a3a5b069d0204	{}	2026-12-17 15:48:39.008128+00
+app	df7c4055bbaa108e485a3947dbf0d503b0bf37a7bfe50f5797b72d34c56f1e44	acce1918cc027c4643d54a338c3244818bcb05a68c5bf3bee655dc1ed12e8310	{}	2026-12-24 22:01:33.987514+00
+\.
+
+
+--
+-- Data for Name: Category; Type: TABLE DATA; Schema: public; Owner: admin
+--
+
+COPY public."Category" (id, name) FROM stdin;
+1	T-Shirts
+2	Hoodies
+3	Pants
+4	Accessories
+5	Shoes
+6	Jacket
+7	Bodysuit
+\.
+
+
+--
+-- Data for Name: InventoryLoss; Type: TABLE DATA; Schema: public; Owner: admin
+--
+
+COPY public."InventoryLoss" (id, product_id, product_name, quantity, reason, created_by, created_at) FROM stdin;
+\.
+
+
+--
+-- Data for Name: Order; Type: TABLE DATA; Schema: public; Owner: admin
+--
+
+COPY public."Order" (created_at, customer_name, customer_phone, id, payment_method, shipping_address, status, total_price, slip_url, slip_uploaded_at, payment_token, shipping_carrier, tracking_number, shipped_at, payment_expires_at, customer_confirmed_at, cancel_reason, loss_reason) FROM stdin;
+\.
+
+
+--
+-- Data for Name: OrderItem; Type: TABLE DATA; Schema: public; Owner: admin
+--
+
+COPY public."OrderItem" (discount, id, order_id, price, product_id, product_name, quantity, total, size) FROM stdin;
+\.
+
+
+--
+-- Data for Name: Product; Type: TABLE DATA; Schema: public; Owner: admin
+--
+
+COPY public."Product" (category_id, created_at, description, id, image_url, name, price, stock_quantity, is_active) FROM stdin;
+6	2026-12-19 09:49:54.755+00	เซ็ต Shell Jacket + Heavy Hoodie + Cargo ทรง Architectural จากแคมเปญ 01	5	/images/hero-lookbook.jpg	VOID® CAMPAIGN 01 LAYERED SET	4590.00	5	f
+3	2026-12-25 12:12:09.551+00	กางเกงคาร์โก้ทรงพาราชูต ผ้า Technical Nylon กันละอองน้ำ พร้อมสายรูดปรับปลายขา	11	https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSYH6hTJaeUOFHeDwJQZOaRfOYcxOesXNXbKoRdxoKO2Q&s=10	VOID® PARACHUTE CARGO PANTS - STEALTH	2000.00	11	t
+3	2026-12-24 23:00:02.345+00	กางเกงคาร์โก้ทรงพาราชูต ผ้า Technical Nylon กันละอองน้ำ พร้อมสายรูดปรับปลายขา	10	https://images.unsplash.com/photo-1517438476312-10d79c077509?w=900&q=85	VOID® CHONO PANTS -  YELLOW	2190.00	12	t
+1	2026-12-17 22:52:33.232+00	เสื้อยืดทรง Oversized ผ้า Cotton 320gsm สีดำด้าน คอฟิตไม่ย้วย	4	https://images.unsplash.com/photo-1583743814966-8936f5b7be1a?w=900&q=85	VOID® HEAVYWEIGHT ARCHIVE TEE - NOIR	890.00	15	t
+2	2026-12-17 22:52:33.214+00	ฮู้ดดี้ทรง Boxy Oversized ผ้า French Terry 480gsm ฟอกเฟดสีเทาเข้ม	2	/images/prod-boxy-hoodie.jpg	VOID® BOXY WASHED HOODIE - CHARCOAL	1890.00	14	t
+6	2026-12-22 14:25:07.884+00	แจ็คเก็ตกันละอองน้ำทรง Architectural ซิปหน้ากันลมพร้อมกระเป๋าอก	7	/images/prod-tech-jacket.jpg	VOID® TECHNICAL SHELL JACKET - OBSIDIAN	2890.00	9	t
+5	2026-12-22 14:31:46.849+00	สนีกเกอร์พื้นหนา Monolith โครงสร้างตาข่ายและหนังกลับสีดำด้าน	8	/images/prod-monolith-sneaker.jpg	VOID® MONOLITH RUNNER - STEALTH BLACK	3290.00	11	t
+5	2026-12-17 22:52:33.224+00	บูทหนังแท้พื้นยาง Lugged ทรงสูง แข็งแรงทนทานสไตล์ Brutalist	3	/images/prod-combat-boot.jpg	VOID® LUGGED COMBAT BOOT - NOIR	3890.00	0	t
+7	2026-12-22 14:33:35.897+00	บอดี้สูทผ้าร่องเนื้อแน่น คอตั้งกระชับทรง เข้ารูปสวยทุกมุมมอง	9	/images/prod-ribbed-bodysuit.jpg	VOID® RIBBED MOCK-NECK BODYSUIT - BLACK	1290.00	18	t
+7	2026-12-17 22:52:33.196+00	บอดี้สูทซิปหน้าเดินตะเข็บ Architectural ผ้ายืดหยุ่นสูงกระชับสัดส่วน	1	/images/prod-zip-bodysuit.jpg	VOID® PANEL ZIP BODYSUIT - GRAPHITE	1490.00	4	t
+\.
+
+
+--
+-- Data for Name: ShopSetting; Type: TABLE DATA; Schema: public; Owner: admin
+--
+
+COPY public."ShopSetting" (id, qr_code_url, updated_at) FROM stdin;
+\.
+
+
+--
+-- Name: ledger_id_seq; Type: SEQUENCE SET; Schema: prisma; Owner: admin
+--
+
+SELECT pg_catalog.setval('prisma.ledger_id_seq', 3, true);
+
+
+--
+-- Name: Category_id_seq; Type: SEQUENCE SET; Schema: public; Owner: admin
+--
+
+SELECT pg_catalog.setval('public."Category_id_seq"', 31, true);
+
+
+--
+-- Name: InventoryLoss_id_seq; Type: SEQUENCE SET; Schema: public; Owner: admin
+--
+
+SELECT pg_catalog.setval('public."InventoryLoss_id_seq"', 2, true);
+
+
+--
+-- Name: OrderItem_id_seq; Type: SEQUENCE SET; Schema: public; Owner: admin
+--
+
+SELECT pg_catalog.setval('public."OrderItem_id_seq"', 15, true);
+
+
+--
+-- Name: Order_id_seq; Type: SEQUENCE SET; Schema: public; Owner: admin
+--
+
+SELECT pg_catalog.setval('public."Order_id_seq"', 13, true);
+
+
+--
+-- Name: Product_id_seq; Type: SEQUENCE SET; Schema: public; Owner: admin
+--
+
+SELECT pg_catalog.setval('public."Product_id_seq"', 11, true);
+
+
+--
+-- Name: ShopSetting_id_seq; Type: SEQUENCE SET; Schema: public; Owner: admin
+--
+
+SELECT pg_catalog.setval('public."ShopSetting_id_seq"', 1, false);
+
+
+--
+-- Name: config config_pkey; Type: CONSTRAINT; Schema: prisma; Owner: admin
+--
+
+ALTER TABLE ONLY prisma.config
+    ADD CONSTRAINT config_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: contract contract_pkey; Type: CONSTRAINT; Schema: prisma; Owner: admin
+--
+
+ALTER TABLE ONLY prisma.contract
+    ADD CONSTRAINT contract_pkey PRIMARY KEY (core_hash);
+
+
+--
+-- Name: ledger ledger_pkey; Type: CONSTRAINT; Schema: prisma; Owner: admin
+--
+
+ALTER TABLE ONLY prisma.ledger
+    ADD CONSTRAINT ledger_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: signatures signatures_pkey; Type: CONSTRAINT; Schema: prisma; Owner: admin
+--
+
+ALTER TABLE ONLY prisma.signatures
+    ADD CONSTRAINT signatures_pkey PRIMARY KEY (space);
+
+
+--
+-- Name: Category Category_name_key; Type: CONSTRAINT; Schema: public; Owner: admin
+--
+
+ALTER TABLE ONLY public."Category"
+    ADD CONSTRAINT "Category_name_key" UNIQUE (name);
+
+
+--
+-- Name: Category Category_pkey; Type: CONSTRAINT; Schema: public; Owner: admin
+--
+
+ALTER TABLE ONLY public."Category"
+    ADD CONSTRAINT "Category_pkey" PRIMARY KEY (id);
+
+
+--
+-- Name: InventoryLoss InventoryLoss_pkey; Type: CONSTRAINT; Schema: public; Owner: admin
+--
+
+ALTER TABLE ONLY public."InventoryLoss"
+    ADD CONSTRAINT "InventoryLoss_pkey" PRIMARY KEY (id);
+
+
+--
+-- Name: OrderItem OrderItem_pkey; Type: CONSTRAINT; Schema: public; Owner: admin
+--
+
+ALTER TABLE ONLY public."OrderItem"
+    ADD CONSTRAINT "OrderItem_pkey" PRIMARY KEY (id);
+
+
+--
+-- Name: Order Order_pkey; Type: CONSTRAINT; Schema: public; Owner: admin
+--
+
+ALTER TABLE ONLY public."Order"
+    ADD CONSTRAINT "Order_pkey" PRIMARY KEY (id);
+
+
+--
+-- Name: Product Product_pkey; Type: CONSTRAINT; Schema: public; Owner: admin
+--
+
+ALTER TABLE ONLY public."Product"
+    ADD CONSTRAINT "Product_pkey" PRIMARY KEY (id);
+
+
+--
+-- Name: ShopSetting ShopSetting_pkey; Type: CONSTRAINT; Schema: public; Owner: admin
+--
+
+ALTER TABLE ONLY public."ShopSetting"
+    ADD CONSTRAINT "ShopSetting_pkey" PRIMARY KEY (id);
+
+
+--
+-- Name: InventoryLoss_created_at_idx; Type: INDEX; Schema: public; Owner: admin
+--
+
+CREATE INDEX "InventoryLoss_created_at_idx" ON public."InventoryLoss" USING btree (created_at DESC);
+
+
+--
+-- Name: OrderItem_order_id_idx_39ad19ad; Type: INDEX; Schema: public; Owner: admin
+--
+
+CREATE INDEX "OrderItem_order_id_idx_39ad19ad" ON public."OrderItem" USING btree (order_id);
+
+
+--
+-- Name: OrderItem_product_id_idx_22a2b7d2; Type: INDEX; Schema: public; Owner: admin
+--
+
+CREATE INDEX "OrderItem_product_id_idx_22a2b7d2" ON public."OrderItem" USING btree (product_id);
+
+
+--
+-- Name: Product_category_id_idx_da7213d4; Type: INDEX; Schema: public; Owner: admin
+--
+
+CREATE INDEX "Product_category_id_idx_da7213d4" ON public."Product" USING btree (category_id);
+
+
+--
+-- Name: OrderItem OrderItem_order_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: admin
+--
+
+ALTER TABLE ONLY public."OrderItem"
+    ADD CONSTRAINT "OrderItem_order_id_fkey" FOREIGN KEY (order_id) REFERENCES public."Order"(id);
+
+
+--
+-- Name: OrderItem OrderItem_product_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: admin
+--
+
+ALTER TABLE ONLY public."OrderItem"
+    ADD CONSTRAINT "OrderItem_product_id_fkey" FOREIGN KEY (product_id) REFERENCES public."Product"(id);
+
+
+--
+-- Name: Product Product_category_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: admin
+--
+
+ALTER TABLE ONLY public."Product"
+    ADD CONSTRAINT "Product_category_id_fkey" FOREIGN KEY (category_id) REFERENCES public."Category"(id);
+
+
+--
+-- PostgreSQL database dump complete
+--
+
+\unrestrict bWfSdxynuxPX9W3ovepNUUU90NCxV4HDOR6j3Un5j6EyS4fA8eJOI4NN7MoklUS
+

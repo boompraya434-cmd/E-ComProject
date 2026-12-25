@@ -249,6 +249,16 @@
                   "kind": "scalar"
                 }
               },
+              "size": {
+                "nullable": true,
+                "type": {
+                  "codecId": "sql/varchar@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "length": 10
+                  }
+                }
+              },
               "total": {
                 "nullable": false,
                 "type": {
@@ -317,6 +327,9 @@
                 },
                 "quantity": {
                   "column": "quantity"
+                },
+                "size": {
+                  "column": "size"
                 },
                 "total": {
                   "column": "total"
@@ -665,6 +678,14 @@
                   "dataType": "pg/int4",
                   "nullable": false
                 },
+                "size": {
+                  "codecId": "sql/varchar@1",
+                  "dataType": "pg/varchar",
+                  "nullable": true,
+                  "typeParams": {
+                    "length": 10
+                  }
+                },
                 "total": {
                   "codecId": "pg/numeric@1",
                   "dataType": "pg/numeric",
@@ -880,7 +901,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "110829a1c18b4825755fde8532a88fdded9a518611c99c123340247ccecbe5bb"
+    "storageHash": "df7c4055bbaa108e485a3947dbf0d503b0bf37a7bfe50f5797b72d34c56f1e44"
   },
   "execution": {
     "executionHash": "20c23ba59b7326227e3cd955ab7cfcfe5342bfbcca3167d9ad07797d7af0e9aa",

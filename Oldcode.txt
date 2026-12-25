@@ -1,0 +1,375 @@
+โค้ดเดิมที่ถูกแทนที่จากการแก้ Problems
+=====================================
+
+ที่มา:
+- ไฟล์เดิม: frontend/src/App.jsx
+- ตำแหน่ง: ฟังก์ชัน showToast, handleAdminAuthError, fetchData,
+  fetchOrders, refreshMyOrders และ useEffect โหลดข้อมูล/สลิปของ Admin
+- โค้ดชุดนี้คือเวอร์ชันก่อนแก้ Problems ในรอบที่สร้างเอกสารนี้
+- เก็บไว้เพื่ออ้างอิงเท่านั้น ไม่ได้นำกลับไปใช้ในโปรแกรม
+
+เหตุผลที่เปลี่ยน:
+1. ESLint แจ้งว่า useEffect ใช้ฟังก์ชันที่ไม่ได้ระบุใน dependency array
+   เช่น fetchData, refreshMyOrders และ handleAdminAuthError
+2. การเรียก setState โดยตรงจาก effect บางตัวถูกกฎ
+   react-hooks/set-state-in-effect แจ้งเตือนว่าอาจทำให้ render ต่อเนื่อง
+3. เปลี่ยนฟังก์ชันที่ใช้ซ้ำเป็น useCallback และเพิ่ม dependencies ให้ครบ
+   ส่วน setState ที่ต้องเริ่มจาก effect ถูกเลื่อนไปทำใน callback แบบ async
+   พร้อม cleanup timer/request เพื่อไม่ให้ทำงานหลัง effect ถูกยกเลิก
+
+โค้ดเดิม:
+
+Import เดิม:
+    import { useEffect, useState } from 'react';
+
+showToast เดิม:
+    const showToast = (message, type = 'success') => {
+      setToast({ message, type });
+      setTimeout(() => {
+        setToast((prev) => (prev?.message === message ? null : prev));
+      }, 3000);
+    };
+
+handleAdminAuthError เดิม:
+    const handleAdminAuthError = (err, fallbackMsg) => {
+      if (err.response?.status === 401 || err.response?.status === 403) {
+        localStorage.removeItem('admin_token');
+        setAdminToken('');
+        setAdminUser('');
+        setOrders([]);
+        setSelectedOrder(null);
+        setLoginError(err.response?.data?.message || 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่');
+        return true;
+      }
+      if (fallbackMsg) {
+        showToast(err.response?.data?.message || fallbackMsg, 'error');
+      }
+      return false;
+    };
+
+fetchData เดิม:
+    const fetchData = async () => {
+      try {
+        const [prodRes, catRes] = await Promise.all([
+          api.get('/products'),
+          api.get('/categories'),
+        ]);
+        setProducts(prodRes.data);
+        setCategories(catRes.data);
+        if (catRes.data.length > 0 && !prodCat) {
+          setProdCat(catRes.data[0].id);
+        }
+      } catch (err) {
+        console.error('โหลดข้อมูลไม่สำเร็จ:', err);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+fetchOrders เดิม:
+    const fetchOrders = async () => {
+      setOrdersLoading(true);
+      try {
+        const res = await api.get('/orders');
+        setOrders(res.data);
+      } catch (err) {
+        handleAdminAuthError(err);
+      } finally {
+        setOrdersLoading(false);
+      }
+    };
+
+refreshMyOrders เดิม:
+    const refreshMyOrders = async (refsOverride) => {
+      const refs = refsOverride ?? myOrderRefs;
+      if (refs.length === 0) {
+        setMyOrdersData([]);
+        return;
+      }
+      setMyOrdersLoading(true);
+      try {
+        const settled = await Promise.allSettled(
+          refs.map((ref) =>
+            api.post('/orders/track', {
+              order_id: ref.id,
+              phone: ref.phone,
+            })
+          )
+        );
+
+        const nextData = refs.map((ref, idx) => {
+          const result = settled[idx];
+          if (result.status === 'fulfilled') {
+            return { ref, order: result.value.data.order, error: '' };
+          }
+          const err = result.reason;
+          const msg =
+            err?.response?.status === 404
+              ? 'ไม่พบคำสั่งซื้อนี้ในฐานข้อมูลปัจจุบัน (อาจถูกลบหรือเปลี่ยนฐานข้อมูล)'
+              : err?.response?.data?.message || 'ไม่สามารถดึงสถานะล่าสุดได้ชั่วคราว';
+          return { ref, order: null, error: msg };
+        });
+
+        setMyOrdersData(nextData);
+        if (nextData.length > 0) {
+          setExpandedMyOrderId((prev) =>
+            prev && nextData.some((entry) => String(entry.ref.id) === String(prev))
+              ? prev
+              : String(nextData[0].ref.id)
+          );
+        }
+      } finally {
+        setMyOrdersLoading(false);
+      }
+    };
+
+useEffect โหลดข้อมูลหน้าร้านเดิม:
+    useEffect(() => {
+      fetchData();
+    }, []);
+
+useEffect โหลดคำสั่งซื้อของลูกค้าเดิม:
+    useEffect(() => {
+      if (view === 'orders') {
+        refreshMyOrders();
+      }
+    }, [view]);
+
+useEffect ตรวจสอบ Admin และโหลดออเดอร์เดิม:
+    useEffect(() => {
+      if (view !== 'admin' || !adminToken) return;
+      const verifyAndLoad = async () => {
+        setOrdersLoading(true);
+        try {
+          const meRes = await api.get('/admin/me');
+          setAdminUser(meRes.data.username || 'ADMIN');
+          const orderRes = await api.get('/orders');
+          setOrders(orderRes.data);
+        } catch (err) {
+          handleAdminAuthError(err);
+        } finally {
+          setOrdersLoading(false);
+        }
+      };
+      verifyAndLoad();
+    }, [view, adminToken]);
+
+useEffect โหลดรูปสลิป Admin เดิม:
+    useEffect(() => {
+      if (
+        !selectedOrder ||
+        selectedOrder.payment_method !== 'QR' ||
+        !selectedOrder.slip_url ||
+        !adminToken
+      ) {
+        setAdminSlipUrl('');
+        setAdminSlipError('');
+        setAdminSlipLoading(false);
+        return;
+      }
+
+      let active = true;
+      let objectUrl = '';
+      setAdminSlipLoading(true);
+      setAdminSlipError('');
+      setAdminSlipUrl('');
+
+      api
+        .get(`/orders/${selectedOrder.id}/slip`, { responseType: 'blob' })
+        .then((res) => {
+          if (!active) return;
+          objectUrl = URL.createObjectURL(res.data);
+          setAdminSlipUrl(objectUrl);
+        })
+        .catch((err) => {
+          if (!active) return;
+          if (!handleAdminAuthError(err)) {
+            setAdminSlipError('โหลดรูปสลิปไม่สำเร็จ (ไฟล์อาจถูกลบหรือไม่พบในเซิร์ฟเวอร์)');
+          }
+        })
+        .finally(() => {
+          if (active) setAdminSlipLoading(false);
+        });
+
+      return () => {
+        active = false;
+        if (objectUrl) URL.revokeObjectURL(objectUrl);
+      };
+    }, [selectedOrder?.id, selectedOrder?.slip_url, selectedOrder?.payment_method, adminToken]);
+
+โค้ดฟอร์ม Checkout ก่อนเพิ่มขั้นตรวจทาน:
+ที่มา: frontend/src/App.jsx ภายใน Drawer ถุงช้อปปิ้ง ก่อนแก้ checkout flow
+เหตุผลที่แทนที่: ฟอร์มเดิมให้เลือก COD/QR พร้อมกรอกที่อยู่ และ submit แล้ว
+เรียก API สร้างออเดอร์ทันที จึงไม่มีหน้าตรวจทานข้อมูลก่อนเลือกวิธีจ่าย
+ตอนนี้ฟอร์มถูกแยกเป็นกรอกข้อมูล -> ตรวจทาน/เลือกวิธีจ่าย -> ยืนยันสั่งซื้อ
+
+    <form className="bag-checkout" onSubmit={handleCheckout}>
+      <h4 className="sub-heading" style={{ marginTop: 0 }}>ข้อมูลจัดส่ง</h4>
+      <input
+        type="text"
+        placeholder="ชื่อ-นามสกุล ผู้รับ"
+        value={customerName}
+        onChange={(e) => setCustomerName(e.target.value)}
+        required
+      />
+      <input
+        type="tel"
+        placeholder="เบอร์โทรศัพท์"
+        value={customerPhone}
+        onChange={(e) => setCustomerPhone(e.target.value)}
+        required
+      />
+      <textarea
+        rows="2"
+        placeholder="ที่อยู่จัดส่ง"
+        value={shippingAddress}
+        onChange={(e) => setShippingAddress(e.target.value)}
+        required
+      />
+      <select
+        value={paymentMethod}
+        onChange={(e) => setPaymentMethod(e.target.value)}
+      >
+        <option value="COD">เก็บเงินปลายทาง (COD)</option>
+        <option value="QR">โอนผ่าน QR PromptPay</option>
+      </select>
+
+      <div className="summary-total-row">
+        <span>ยอดรวมสุทธิ</span>
+        <strong>฿{totalPrice.toLocaleString()}</strong>
+      </div>
+
+      <button type="submit" className="btn-primary full" disabled={submitting}>
+        {submitting ? 'กำลังดำเนินการ...' : 'ยืนยันคำสั่งซื้อ'}
+      </button>
+    </form>
+
+โค้ด QR ก่อนเปลี่ยนเป็นภาพที่ผู้ใช้ให้มา:
+ที่มา: backend/src/index.ts (imports, maskPromptPayId, buildPromptPayPayment
+และส่วนเตรียม payment ใน endpoint POST /api/orders)
+เหตุผลที่เปลี่ยน: ระบบเดิมสร้าง QR ใหม่จาก PROMPTPAY_ID และยอดออเดอร์
+แต่ต้องการใช้ QR ภาพคงที่ที่แนบมาแทน จึงย้ายการแสดง QR ไปใช้ไฟล์
+frontend/public/pea-promptpay-qr.jpg และแสดงยอดที่ผู้ซื้อกรอกเองในธนาคาร
+
+    import promptpayQr from 'promptpay-qr';
+    import QRCode from 'qrcode';
+
+    const generatePayload =
+      typeof promptpayQr === 'function'
+        ? promptpayQr
+        : (promptpayQr as unknown as {
+            default: (id: string, opts?: { amount?: number }) => string;
+          }).default;
+
+    const maskPromptPayId = (rawDigits: string) => {
+      if (rawDigits.length === 10) {
+        return `${rawDigits.slice(0, 3)}-xxx-${rawDigits.slice(6)}`;
+      }
+      if (rawDigits.length === 13) {
+        return `${rawDigits.slice(0, 1)}-xxxx-xxxxx-${rawDigits.slice(10, 12)}-${rawDigits.slice(12)}`;
+      }
+      if (rawDigits.length > 4) {
+        return `${'*'.repeat(rawDigits.length - 4)}${rawDigits.slice(-4)}`;
+      }
+      return rawDigits;
+    };
+
+    const buildPromptPayPayment = async (amount: number) => {
+      const rawId = process.env.PROMPTPAY_ID || '';
+      const cleanId = rawId.replace(/\D/g, '');
+      if (!cleanId || (cleanId.length !== 10 && cleanId.length !== 13 && cleanId.length !== 15)) {
+        throw new Error('กรุณาตั้งค่า PROMPTPAY_ID ใน backend/.env ให้ถูกต้อง');
+      }
+
+      const roundedAmount = Math.round(Number(amount) * 100) / 100;
+      const payload = generatePayload(cleanId, { amount: roundedAmount });
+      const qrDataUrl = await QRCode.toDataURL(payload, {
+        width: 320,
+        margin: 2,
+        errorCorrectionLevel: 'M',
+      });
+
+      return {
+        qrDataUrl,
+        promptpayName: process.env.PROMPTPAY_NAME || 'BLACK STREETWEAR',
+        promptpayMasked: maskPromptPayId(cleanId),
+        amount: roundedAmount,
+      };
+    };
+
+    if (method === 'QR' && promptPayInfo && paymentToken) {
+      return res.status(201).json({
+        message: 'สร้างคำสั่งซื้อสำเร็จ กรุณาสแกน QR และแนบสลิป',
+        order: newOrder,
+        payment: {
+          method: 'QR',
+          payment_token: paymentToken,
+          amount: promptPayInfo.amount,
+          qr_data_url: promptPayInfo.qrDataUrl,
+          promptpay_name: promptPayInfo.promptpayName,
+          promptpay_masked: promptPayInfo.promptpayMasked,
+        },
+      });
+    }
+
+QR modal ที่ถูกแทนที่ใน frontend/src/App.jsx:
+    <img src={paymentModal.qrDataUrl} alt="PromptPay QR Code" className="qr-img" />
+    <div className="qr-total">
+      ฿{Number(paymentModal.amount).toLocaleString(undefined, {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })}
+    </div>
+    <div className="muted-meta">
+      <div>{paymentModal.promptpayName}</div>
+      <div>PromptPay: {paymentModal.promptpayMasked}</div>
+    </div>
+
+หมายเหตุ:
+- โค้ดที่เปลี่ยนเป็นการปรับวิธีผูก callback/dependencies และกำหนดเวลา
+  เรียก state update ไม่ได้ตั้งใจลบความสามารถของร้านค้า
+- หากต้องการย้อนกลับ ให้อ้างอิงแล้วแก้ frontend/src/App.jsx อย่างระมัดระวัง
+  การนำโค้ดเดิมกลับทั้งหมดจะทำให้ Problems เดิมกลับมาอีก
+
+โค้ดอัปโหลดและจัดเก็บสลิปที่เลิกใช้:
+ที่มา: backend/src/index.ts (Multer storage, handleSlipUpload และ
+POST /api/orders/:id/slip), frontend/src/App.jsx (handleUploadSlip
+และฟอร์มเลือกไฟล์สลิป)
+เหตุผลที่เปลี่ยน: ไม่ต้องการเก็บไฟล์สลิป ลูกค้าจึงยืนยันการชำระจากหน้า QR
+แทน โดยออเดอร์รอ Admin ตรวจสอบและเปลี่ยนสถานะเอง
+Multer และแพ็กเกจที่เกี่ยวข้องถูกถอดออก การอัปโหลดสลิปใหม่จึงไม่ทำงานแล้ว
+โค้ดดูสลิปเดิมของออเดอร์เก่ายังคงไว้เพื่อให้ข้อมูลเดิมไม่หาย
+
+ตัวอย่างส่วนจัดเก็บเดิม:
+
+    const slipStorage = multer.diskStorage({
+      destination: (_req, _file, cb) => cb(null, SLIPS_DIR),
+      filename: (_req, file, cb) => {
+        const ext = ALLOWED_SLIP_TYPES[file.mimetype] || '.jpg';
+        cb(null, `slip-${crypto.randomUUID()}${ext}`);
+      },
+    });
+
+    const uploadSlip = multer({
+      storage: slipStorage,
+      limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+      fileFilter: (_req, file, cb) => {
+        if (!ALLOWED_SLIP_TYPES[file.mimetype]) {
+          return cb(new Error('รองรับเฉพาะไฟล์ JPG, PNG หรือ WEBP'));
+        }
+        cb(null, true);
+      },
+    });
+
+    const slipUrl = `/uploads/slips/${uploadedFile.filename}`;
+    await pool.query(
+      `UPDATE "Order"
+       SET slip_url = $1, slip_uploaded_at = NOW()
+       WHERE id = $2`,
+      [slipUrl, order.id]
+    );
+
+การทำงานใหม่:
+- POST /api/orders/:id/confirm-payment รับ payment token และตั้งเวลารอ Admin
+- ไฟล์สลิปไม่ถูกส่งไป Backend และไม่ถูกสร้างใน backend/uploads/slips
+- การหมดเวลาเขียนเหตุผลลงออเดอร์ ยกเลิกและคืนสต็อกใน Transaction เดียวกัน

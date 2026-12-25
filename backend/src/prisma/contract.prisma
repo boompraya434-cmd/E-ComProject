@@ -42,6 +42,7 @@ model OrderItem {
   discount     NumericString(10, 2) @default(0)
   quantity     Int
   total        NumericString(10, 2)
+  size String(storage: varchar, length: 10)?
 }
 
 model ShopSetting {

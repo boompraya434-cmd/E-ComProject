@@ -1,3 +1,9 @@
 node_modules/
 dist/
 .env
+**/.env
+.env.*
+!**/.env.example
+uploads/slips/*
+!uploads/slips/.gitkeep
+*.log
